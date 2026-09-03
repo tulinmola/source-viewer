@@ -1,0 +1,64 @@
+# AGENTS.md
+
+## What this is
+
+A dev-only reader for the sibling projects under `..`, served by Vite and reached through a proxy's
+authenticated port URL. It has no production mode and never will: `vite build` would produce a
+client with no server to answer it.
+
+## Architecture
+
+`tools/viewer_api_plugin.js` is the whole server. One endpoint, `GET /__viewer?path=`, answers with
+either a directory's entries or a file's text, and the path is resolved against the projects root
+and refused if it leaves it. Vite's own file server cannot stand in for it: it transforms what it
+serves and has no listing.
+
+Freshness rides Vite's HMR socket as a custom event, because that socket is already open and already
+configured to survive the proxy. A second channel — SSE, polling, a socket of our own — would
+buy nothing and would have to learn the proxy again.
+
+The watcher is told to skip `node_modules` and `.git`; Vite's own defaults are anchored to this
+project's root and do not reach the siblings. Without that the watcher takes on a quarter of a
+million files.
+
+The client is five modules and a stylesheet. `location.hash` is the path, which is the whole router.
+Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
+
+## Deliberately absent
+
+Search, git status, editing, tabs, a production build, virtualised rendering, tests. Each was
+considered and left out; add one only when it is asked for.
+
+## Attribution
+
+A commit written with an AI assistant's help carries the trailer the kernel asks for:
+
+```
+Assisted-by: LLM
+```
+
+The model is deliberately not named. The kernel required `AGENT_NAME:MODEL_VERSION` until July 2026 and
+dropped it: naming a model "provides free advertising to proprietary software companies while adding
+little or no useful information" (torvalds/linux 816d9992d9ed). Only specialised analysis tools are
+worth appending; Vite, ESLint and Prettier are basic development tools and are not listed.
+
+An assistant never adds a `Signed-off-by` line: only a human can certify the DCO.
+
+## Code style
+
+- Prettier decides formatting: `npm run prettier:write`. ESLint decides the rest: `npm run lint`.
+  `npm run check` is both.
+- Avoid defensive guards that hide implementation errors; only add checks when the condition can
+  legitimately occur at runtime.
+- When multiple `const` values are tightly coupled, group them into a single declaration using
+  commas.
+- Prefer `function` over arrow functions when it is semantically a vanilla function; use an arrow
+  only when it ends with much shorter one-line code.
+- Avoid cryptic shortened variable and function names.
+- One export a file.
+- Avoid passing a call's result directly as an argument; hoist it to a named `const` first.
+- Prefer self-documenting code over comments. A comment is warranted only where its absence would
+  likely make a future editor introduce a bug.
+- Avoid adding non-needed `.js` extension in imports.
+- Prefer `==` over `===`. Use strict comparison only when strictly needed.
+- Prefer `for...of` for plain value iteration; avoid `.forEach`.

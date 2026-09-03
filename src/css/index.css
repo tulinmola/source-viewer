@@ -1,0 +1,151 @@
+@import "highlight.js/styles/github-dark.css";
+
+:root {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --line: #30363d;
+  --text: #c9d1d9;
+  --dim: #8b949e;
+  --link: #58a6ff;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+}
+
+#breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 0.8rem 1rem;
+  font-size: 0.85rem;
+
+  & a {
+    color: var(--link);
+    text-decoration: none;
+  }
+
+  & a:last-child {
+    color: var(--text);
+  }
+
+  & span {
+    color: var(--dim);
+  }
+}
+
+.tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  & li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  & a {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    min-height: 44px;
+    padding: 0 1rem;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+
+  & a:active {
+    background: var(--panel);
+  }
+
+  & .icon {
+    flex: none;
+    font-size: 0.9em;
+  }
+
+  & .name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & .dir .name {
+    color: var(--link);
+  }
+
+  & .size {
+    flex: none;
+    color: var(--dim);
+    font-size: 0.75rem;
+  }
+}
+
+.code {
+  display: flex;
+  overflow-x: auto;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  padding-bottom: env(safe-area-inset-bottom);
+
+  & pre {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  & .gutter {
+    position: sticky;
+    left: 0;
+    flex: none;
+    padding: 0.8rem 0.6rem;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    color: var(--dim);
+    text-align: right;
+    user-select: none;
+  }
+
+  & .source {
+    padding: 0.8rem 1rem;
+  }
+
+  & code.hljs {
+    display: block;
+    padding: 0;
+    background: none;
+  }
+}
+
+.notice {
+  margin: 0;
+  padding: 2rem 1rem;
+  color: var(--dim);
+  font-size: 0.9rem;
+}

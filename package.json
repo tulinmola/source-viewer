@@ -1,0 +1,35 @@
+{
+  "name": "source-viewer",
+  "version": "0.0.1",
+  "description": "Reads the sibling projects' source over the workspace's own URL",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "start": "vite --host",
+    "prettier:check": "npx prettier . --check",
+    "prettier:write": "npx prettier . --write",
+    "lint": "eslint 'src/js/**/*.js' 'tools/**/*.js' 'vite.config.js' 'eslint.config.js'",
+    "check": "npm run prettier:check && npm run lint"
+  },
+  "keywords": [
+    "source",
+    "viewer",
+    "vite"
+  ],
+  "author": "tulinmola",
+  "license": "MIT",
+  "dependencies": {
+    "highlight.js": "^11.12.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.8.1",
+    "globals": "^17.11.0",
+    "prettier": "^3.9.6",
+    "vite": "^8.2.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
