@@ -1,6 +1,5 @@
 import highlight from "./highlight"
-
-const html = String.raw
+import { html } from "./lang"
 
 function renderCode(path, source) {
   const view = document.createElement("div"),

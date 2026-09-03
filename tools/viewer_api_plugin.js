@@ -1,6 +1,7 @@
+import { basename, relative, resolve, sep } from "node:path"
 import { readFile, readdir, stat } from "node:fs/promises"
-import { relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
+import readRepo from "./git_status.js"
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   HIDDEN = new Set(["node_modules", ".git"]),
@@ -55,6 +56,69 @@ async function readSource(target, size) {
   return { source: data.toString("utf8") }
 }
 
+function countUnder(changes, prefix) {
+  let count = 0
+
+  for (const path of changes.keys()) {
+    if (path.startsWith(prefix)) {
+      count += 1
+    }
+  }
+
+  return count
+}
+
+function markEntries(repo, target, entries) {
+  const prefix = relative(repo.root, target)
+
+  for (const entry of entries) {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name
+
+    if (entry.dir) {
+      const changed = countUnder(repo.changes, `${path}/`)
+
+      if (changed) {
+        entry.changed = changed
+      }
+    } else {
+      const change = repo.changes.get(path)
+
+      if (change) {
+        entry.git = change
+      }
+    }
+  }
+}
+
+// Outside any repository — the projects root — each child that is a repository of its
+// own carries its branch instead, which is what makes that first screen worth reading.
+async function markRepos(target, entries) {
+  const dirs = entries.filter(entry => entry.dir),
+    repos = await Promise.all(
+      dirs.map(function (entry) {
+        const child = resolve(target, entry.name)
+        return readRepo(ROOT, child).then(repo => (repo?.root == child ? repo : null))
+      })
+    )
+
+  for (const [index, repo] of repos.entries()) {
+    if (repo) {
+      dirs[index].repo = { branch: repo.branch, dirty: repo.changes.size }
+    }
+  }
+}
+
+function summary(repo) {
+  return {
+    name: basename(repo.root),
+    branch: repo.branch,
+    sha: repo.sha,
+    ahead: repo.ahead,
+    behind: repo.behind,
+    dirty: repo.changes.size
+  }
+}
+
 async function describe(path) {
   const target = insideRoot(path)
 
@@ -68,13 +132,31 @@ async function describe(path) {
     return null
   }
 
+  const repo = await readRepo(ROOT, target)
+
   if (info.isDirectory()) {
     const entries = await readDirectory(target)
-    return { path, dir: true, entries }
+
+    if (repo) {
+      markEntries(repo, target, entries)
+    } else {
+      await markRepos(target, entries)
+    }
+
+    return { path, dir: true, entries, ...(repo && { repo: summary(repo) }) }
   }
 
-  const content = await readSource(target, info.size)
-  return { path, dir: false, size: info.size, ...content }
+  const content = await readSource(target, info.size),
+    change = repo?.changes.get(relative(repo.root, target))
+
+  return {
+    path,
+    dir: false,
+    size: info.size,
+    ...content,
+    ...(repo && { repo: summary(repo) }),
+    ...(change && { git: change })
+  }
 }
 
 function json(res, status, value) {

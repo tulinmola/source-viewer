@@ -29,6 +29,16 @@ socket Vite already keeps open for hot reloading.
 
 A file over a megabyte, or one holding a null byte, is reported rather than rendered.
 
+Where a directory belongs to a git repository, a line under the breadcrumb names the branch, the
+head, how far it has drifted from its upstream, and how many files are changed; entries carry their
+own status, a folder carrying the count of what has changed beneath it. The projects root belongs to
+no repository, so each project there names its own branch instead, which makes that first screen the
+one worth opening.
+
+The repository is read afresh on every request, so it follows a file being edited. It cannot follow a
+commit: the watcher is blind to `.git` and a commit touches no watched file. Returning to the tab
+asks again, which is when it matters from a phone.
+
 ## Development
 
 `npm run check` runs Prettier and ESLint. There is no build: the viewer only exists in dev, which is

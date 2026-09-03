@@ -1,19 +1,22 @@
-import escapeMarkup from "./escape_markup"
-import hashFor from "./hash_for"
+import { escapeMarkup, formatSize, hashFor, html } from "./lang"
 
-const html = String.raw,
-  UNITS = ["B", "KB", "MB", "GB"]
+function markMarkup(entry) {
+  if (entry.repo) {
+    const branch = html`<span class="branch">${escapeMarkup(entry.repo.branch)}</span>`,
+      dirty = entry.repo.dirty
 
-function formatSize(bytes) {
-  let size = bytes,
-    unit = 0
-
-  while (size >= 1024 && unit < UNITS.length - 1) {
-    size /= 1024
-    unit += 1
+    return dirty ? html`${branch}<span class="mark modified">${dirty}</span>` : branch
   }
 
-  return unit == 0 ? `${size} B` : `${size.toFixed(1)} ${UNITS[unit]}`
+  if (entry.changed) {
+    return html`<span class="mark modified">${entry.changed}</span>`
+  }
+
+  if (entry.git) {
+    return html`<span class="mark ${entry.git.state}">${entry.git.letter}</span>`
+  }
+
+  return ""
 }
 
 function entryMarkup(path, entry) {
@@ -26,6 +29,7 @@ function entryMarkup(path, entry) {
       <a class="${entry.dir ? "dir" : "file"}" href="${hashFor(target)}">
         <span class="icon">${icon}</span>
         <span class="name">${escapeMarkup(entry.name)}</span>
+        ${markMarkup(entry)}
         <span class="size">${size}</span>
       </a>
     </li>

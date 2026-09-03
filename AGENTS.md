@@ -21,12 +21,27 @@ The watcher is told to skip `node_modules` and `.git`; Vite's own defaults are a
 project's root and do not reach the siblings. Without that the watcher takes on a quarter of a
 million files.
 
+`tools/git_status.js` walks up from the browsed path to the nearest `.git` — which may be a file, as
+a worktree's is — and reads one `git status --porcelain=v2 --branch --no-renames -uall -z`. `-uall`
+is not optional: without it git collapses a wholly untracked directory into a single entry and every
+file inside it goes unmarked. The call is ~20ms and runs per request rather than being cached, which
+is what keeps it honest.
+
+Vite's watcher cannot see `.git`: its own default ignore covers it and settings merge by
+concatenation, so nothing we add can un-ignore it. The repository therefore refreshes when a file
+changes and when the tab becomes visible again, never on the commit itself. Watching `HEAD` and
+`index` would need a second watcher of our own.
+
 The client is five modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
+`lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and
+`html`. One export a file means one unit of behaviour; a six-line helper is not one, and a folder
+index is where such helpers belong rather than in a file each.
+
 ## Deliberately absent
 
-Search, git status, editing, tabs, a production build, virtualised rendering, tests. Each was
+Search, blame, a diff view, editing, tabs, a production build, virtualised rendering, tests. Each was
 considered and left out; add one only when it is asked for.
 
 ## Attribution

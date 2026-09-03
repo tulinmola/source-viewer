@@ -7,6 +7,9 @@
   --text: #c9d1d9;
   --dim: #8b949e;
   --link: #58a6ff;
+  --staged: #3fb950;
+  --modified: #d29922;
+  --conflict: #f85149;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
   color-scheme: dark;
@@ -42,7 +45,7 @@ header {
   gap: 0.4em;
   overflow-x: auto;
   white-space: nowrap;
-  padding: 0.8rem 1rem;
+  padding: 0.8rem 1rem 0.55rem;
   font-size: 0.85rem;
 
   & a {
@@ -103,6 +106,62 @@ header {
     flex: none;
     color: var(--dim);
     font-size: 0.75rem;
+  }
+
+  & .branch {
+    flex: none;
+    color: var(--link);
+    font-size: 0.72rem;
+  }
+}
+
+#repo {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 0 1rem 0.75rem;
+  font-size: 0.72rem;
+  color: var(--dim);
+
+  & .branch {
+    color: var(--link);
+  }
+
+  & .dirty,
+  & .ahead {
+    color: var(--modified);
+  }
+}
+
+.mark {
+  flex: none;
+  min-width: 1.5em;
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  text-align: center;
+
+  &.modified {
+    color: var(--modified);
+    background: color-mix(in srgb, var(--modified) 15%, transparent);
+  }
+
+  &.staged {
+    color: var(--staged);
+    background: color-mix(in srgb, var(--staged) 15%, transparent);
+  }
+
+  &.untracked {
+    color: var(--dim);
+    background: color-mix(in srgb, var(--dim) 15%, transparent);
+  }
+
+  &.conflict {
+    color: var(--conflict);
+    background: color-mix(in srgb, var(--conflict) 18%, transparent);
   }
 }
 

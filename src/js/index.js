@@ -1,12 +1,11 @@
-import escapeMarkup from "./escape_markup"
+import { escapeMarkup, hashFor, html } from "./lang"
 import fetchEntry from "./api"
-import hashFor from "./hash_for"
 import renderCode from "./code"
 import renderTree from "./tree"
 
 const REFRESH_DELAY = 60,
-  html = String.raw,
   breadcrumb = document.getElementById("breadcrumb"),
+  repoLine = document.getElementById("repo"),
   view = document.getElementById("view")
 
 let path = "",
@@ -34,6 +33,36 @@ function renderBreadcrumb() {
   breadcrumb.innerHTML = [root, ...crumbs].join(html`<span>/</span>`)
 }
 
+function renderRepo(entry) {
+  const repo = entry.repo
+
+  repoLine.hidden = !repo
+
+  if (!repo) {
+    return
+  }
+
+  const parts = [html`<span class="branch">${escapeMarkup(repo.branch)}</span>`]
+
+  if (repo.sha) {
+    parts.push(html`<span class="sha">${repo.sha}</span>`)
+  }
+  if (repo.ahead) {
+    parts.push(html`<span class="ahead">&uarr;${repo.ahead}</span>`)
+  }
+  if (repo.behind) {
+    parts.push(html`<span class="behind">&darr;${repo.behind}</span>`)
+  }
+  if (repo.dirty) {
+    parts.push(html`<span class="dirty">${repo.dirty} changed</span>`)
+  }
+  if (entry.git) {
+    parts.push(html`<span class="mark ${entry.git.state}">${entry.git.letter}</span>`)
+  }
+
+  repoLine.innerHTML = parts.join("")
+}
+
 function renderNotice(text) {
   const notice = document.createElement("p")
 
@@ -56,6 +85,7 @@ async function render(keepScroll) {
     entry = await fetchEntry(path)
 
   renderBreadcrumb()
+  renderRepo(entry)
   view.replaceChildren(renderEntry(entry))
   window.scrollTo(0, keepScroll ? top : 0)
 }
@@ -63,6 +93,7 @@ async function render(keepScroll) {
 function show(keepScroll) {
   render(keepScroll).catch(function (error) {
     renderBreadcrumb()
+    repoLine.hidden = true
     view.replaceChildren(renderNotice(String(error.message)))
   })
 }
@@ -89,5 +120,13 @@ import.meta.hot.on("viewer:change", function (change) {
   if (affectsView(change.path)) {
     clearTimeout(refreshing)
     refreshing = setTimeout(() => show(true), REFRESH_DELAY)
+  }
+})
+
+// A commit or a checkout changes the repository without touching a watched file, so
+// returning to the tab is the moment to ask again.
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState == "visible") {
+    show(true)
   }
 })
