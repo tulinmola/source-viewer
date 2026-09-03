@@ -22,7 +22,7 @@ export default defineConfig(function () {
     server: {
       port: PORT,
       strictPort: true,
-      ...(host && { allowedHosts: [host], hmr: { protocol: "wss", clientPort: 443 } })
+      ...(host && { allowedHosts: [host] })
     },
     plugins: [viewerApiPlugin()]
   }

@@ -43,6 +43,13 @@ The repository is read afresh on every request, so it follows a file being edite
 commit: the watcher is blind to `.git` and a commit touches no watched file. Returning to the tab
 asks again, which is when it matters from a phone.
 
+## On a desktop
+
+Past 900px the page becomes two panes: the whole tree of every project on the left, the file on the
+right, each scrolling on its own under a header that no longer moves. Folders open and close in the
+tree without navigating; only a file changes the address. The phone keeps its drill-down — the tree
+is not built at all on a narrow screen.
+
 ## Development
 
 `npm run check` runs Prettier and ESLint. There is no build: the viewer only exists in dev, which is

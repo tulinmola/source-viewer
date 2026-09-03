@@ -13,9 +13,10 @@ either a directory's entries or a file's text, and the path is resolved against 
 and refused if it leaves it. Vite's own file server cannot stand in for it: it transforms what it
 serves and has no listing.
 
-Freshness rides Vite's HMR socket as a custom event, because that socket is already open and already
-configured to survive the proxy. A second channel — SSE, polling, a socket of our own — would
-buy nothing and would have to learn the proxy again.
+Freshness rides Vite's HMR socket as a custom event, because that socket is already open. A second
+channel — SSE, polling, a socket of our own — would buy nothing. The socket needs no configuring:
+Vite's client infers it from the page's own origin, which is right both on localhost and behind
+the proxy. An `hmr` block naming `wss` and port 443 was tried and only broke localhost.
 
 The watcher is simply pointed at the projects root. Vite's default ignores are globs matched against
 absolute paths rather than anchored to this project, so every sibling's `node_modules` and `.git` is
@@ -43,7 +44,14 @@ concatenation, so nothing we add can un-ignore it. The repository therefore refr
 changes and when the tab becomes visible again, never on the commit itself. Watching `HEAD` and
 `index` would need a second watcher of our own.
 
-The client is five modules and a stylesheet. `location.hash` is the path, which is the whole router.
+Past 900px the layout becomes a grid: header across the top, the tree on the left, the file on the
+right, each pane its own scroller. Below that width the page scrolls as one and the tree is never
+built — `matchMedia` decides, so a phone pays nothing for a sidebar it cannot see. `?tree=1` returns
+the projects recursively: 167 directories and 769 files is 47 KB and 80ms, which is far cheaper than
+the machinery for loading a branch at a time would be. Which folders are open is held in memory and
+seeded from the open file's ancestors, so it stays out of the URL.
+
+The client is nine modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and

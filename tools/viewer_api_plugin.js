@@ -118,6 +118,36 @@ function summary(repo) {
   }
 }
 
+// A directory that holds a .git of its own opens a new repository; below that the
+// enclosing one is carried down, so git runs once per project rather than once per
+// directory.
+async function readTree(target, repo) {
+  const own = repo ?? (await readRepo(ROOT, target)),
+    entries = await readDirectory(target)
+
+  if (own) {
+    markChanges(own, target, entries)
+  }
+
+  const dirs = entries.filter(entry => entry.dir),
+    branches = await Promise.all(dirs.map(entry => readTree(resolve(target, entry.name), own)))
+
+  for (const [index, branch] of branches.entries()) {
+    dirs[index].entries = branch.entries
+
+    if (!own && branch.repo) {
+      dirs[index].repo = { branch: branch.repo.branch, dirty: branch.repo.changes.size }
+    }
+  }
+
+  return { entries, repo: own }
+}
+
+async function describeTree(path, target, repo) {
+  const branch = await readTree(target, repo)
+  return { path, dir: true, entries: branch.entries, ...(repo && { repo: summary(repo) }) }
+}
+
 async function describeDirectory(path, target, repo) {
   const entries = await readDirectory(target)
 
@@ -152,7 +182,7 @@ async function describeFile(path, target, size, repo) {
   }
 }
 
-async function describe(path) {
+async function describe(path, recursive) {
   const target = insideRoot(path)
 
   if (!target) {
@@ -168,7 +198,7 @@ async function describe(path) {
   const repo = await readRepo(ROOT, target)
 
   if (info.isDirectory()) {
-    return describeDirectory(path, target, repo)
+    return recursive ? describeTree(path, target, repo) : describeDirectory(path, target, repo)
   }
 
   return describeFile(path, target, info.size, repo)
@@ -198,9 +228,10 @@ function viewerApiPlugin() {
 
       server.middlewares.use("/__viewer", function (req, res) {
         const url = new URL(req.url, "http://viewer"),
-          path = url.searchParams.get("path") ?? ""
+          path = url.searchParams.get("path") ?? "",
+          recursive = url.searchParams.has("tree")
 
-        describe(path)
+        describe(path, recursive)
           .then(entry =>
             entry ? json(res, 200, entry) : json(res, 404, { error: "no such path" })
           )

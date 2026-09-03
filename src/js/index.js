@@ -1,11 +1,14 @@
 import { escapeMarkup, hashFor, html } from "./lang"
 import fetchEntry from "./api"
 import renderCode from "./code"
+import renderSidebar from "./sidebar"
 import renderTree from "./tree"
 
 const REFRESH_DELAY = 60,
+  wide = matchMedia("(min-width: 900px)"),
   breadcrumb = document.getElementById("breadcrumb"),
   repoLine = document.getElementById("repo"),
+  sidebar = document.getElementById("sidebar"),
   view = document.getElementById("view")
 
 let path = "",
@@ -83,14 +86,31 @@ function renderEntry(entry) {
     : renderCode(path, entry.source, entry.marks ?? [])
 }
 
+// The tree is where the file was chosen, so its place is kept even on a navigation;
+// a file reached by link instead is scrolled to only if it is off screen.
+function settleScroll(resting, keepScroll) {
+  sidebar.scrollTop = resting.aside
+  view.scrollTop = keepScroll ? resting.main : 0
+  window.scrollTo(0, keepScroll ? resting.page : 0)
+  sidebar.querySelector(".selected")?.scrollIntoView({ block: "nearest" })
+}
+
 async function render(keepScroll) {
-  const top = window.scrollY,
-    entry = await fetchEntry(path)
+  const resting = { page: window.scrollY, aside: sidebar.scrollTop, main: view.scrollTop },
+    [entry, tree] = await Promise.all([
+      fetchEntry(path),
+      wide.matches ? fetchEntry("", true) : null
+    ])
 
   renderBreadcrumb()
   renderRepo(entry)
   view.replaceChildren(renderEntry(entry))
-  window.scrollTo(0, keepScroll ? top : 0)
+
+  if (tree) {
+    sidebar.replaceChildren(renderSidebar(tree.entries, path))
+  }
+
+  settleScroll(resting, keepScroll)
 }
 
 function show(keepScroll) {
@@ -107,7 +127,7 @@ function onLocationChange() {
 }
 
 function affectsView(changed) {
-  if (changed == path) {
+  if (wide.matches || changed == path) {
     return true
   }
 
@@ -116,6 +136,7 @@ function affectsView(changed) {
 }
 
 addEventListener("hashchange", onLocationChange)
+wide.addEventListener("change", () => show(true))
 onLocationChange()
 
 // A single save reaches the watcher as several events, so the last one wins.
