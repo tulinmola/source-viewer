@@ -5,8 +5,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "vite",
-    "start": "vite --host",
+    "start": "vite",
     "prettier:check": "npx prettier . --check",
     "prettier:write": "npx prettier . --write",
     "lint": "eslint 'src/js/**/*.js' 'tools/**/*.js' 'vite.config.js' 'eslint.config.js'",

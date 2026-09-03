@@ -4,18 +4,38 @@ A read-only browser for the projects sitting beside this one, served by Vite's d
 reached through the workspace's own authenticated URL — so the phone in your pocket can read the
 code on your desk.
 
+## What it serves, and to whom
+
+Every readable file in every directory beside this one, over plain HTTP, with no login of its own.
+It is written for a workspace whose ports already sit behind an authenticating proxy, and it borrows
+that proxy's authentication entirely.
+
+`npm start` binds to localhost and nothing should be added to it. Vite's `--host` binds every
+interface, which on a shared network hands your source tree to everyone on it. The proxy does not
+need it: it reaches the port from inside the workspace, against a server listening on localhost
+alone. Expose the port by any other means and you have published the directory above this one.
+
 ## Running it
+
+Clone it beside the projects you mean to read, because `..` is what it shows:
+
+```
+~/projects/
+  a-project/
+  another-project/
+  source-viewer/     <- here
+```
 
 ```sh
 npm install
 npm start
 ```
 
-The server listens on port 5478, and the proxy in front of the workspace publishes that port at an
-address of its own, which is where the viewer answers.
+It listens on port 5478; change that in `vite.config.js` if it collides with something.
 
-That address is the proxy's, and the proxy authenticates it. The viewer adds no login of its own
-and does not need one.
+The proxy gives the workspace one host per port and leaves the pattern for them in the environment.
+The viewer reads it there to let its own host through Vite, so the address answers with no further
+configuration.
 
 ## What it shows
 

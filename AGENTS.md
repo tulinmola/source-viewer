@@ -20,8 +20,8 @@ the proxy. An `hmr` block naming `wss` and port 443 was tried and only broke loc
 
 The watcher is simply pointed at the projects root. Vite's default ignores are globs matched against
 absolute paths rather than anchored to this project, so every sibling's `node_modules` and `.git` is
-already excluded — 936 watches for 745 files. An ignore list of our own was measured to change
-nothing; do not add one back.
+already excluded. An ignore list of our own was measured to change nothing — the watch count was
+identical with and without it — so do not add one back.
 
 `tools/git_status.js` walks up from the browsed path to the nearest `.git` — which may be a file, as
 a worktree's is — and reads one `git status --porcelain=v2 --branch --no-renames -uall -z`. `-uall`
@@ -47,8 +47,9 @@ changes and when the tab becomes visible again, never on the commit itself. Watc
 Past 900px the layout becomes a grid: header across the top, the tree on the left, the file on the
 right, each pane its own scroller. Below that width the page scrolls as one and the tree is never
 built — `matchMedia` decides, so a phone pays nothing for a sidebar it cannot see. `?tree=1` returns
-the projects recursively: 167 directories and 769 files is 47 KB and 80ms, which is far cheaper than
-the machinery for loading a branch at a time would be. Which folders are open is held in memory and
+the projects recursively. Measured over five projects of some 770 files, that is tens of kilobytes
+and under a tenth of a second — far cheaper than the machinery for loading a branch at a time would
+be. Measure again before assuming it still holds for a much larger set. Which folders are open is held in memory and
 seeded from the open file's ancestors, so it stays out of the URL.
 
 `ruler.js` draws the overview: the marks it already has, placed by line against the file's length.
