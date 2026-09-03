@@ -43,6 +43,9 @@ The repository is read afresh on every request, so it follows a file being edite
 commit: the watcher is blind to `.git` and a commit touches no watched file. Returning to the tab
 asks again, which is when it matters from a phone.
 
+A file long enough to scroll gets an overview ruler down the right edge: a band per change in its
+place in the whole file, and a slider showing the part you are reading. Press or drag it to travel.
+
 ## On a desktop
 
 Past 900px the page becomes two panes: the whole tree of every project on the left, the file on the

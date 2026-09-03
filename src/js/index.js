@@ -3,6 +3,7 @@ import fetchEntry from "./api"
 import renderCode from "./code"
 import renderSidebar from "./sidebar"
 import renderTree from "./tree"
+import showRuler from "./ruler"
 
 const REFRESH_DELAY = 60,
   wide = matchMedia("(min-width: 900px)"),
@@ -67,6 +68,10 @@ function renderRepo(entry) {
   repoLine.innerHTML = parts.join("")
 }
 
+function scroller() {
+  return wide.matches ? view : document.documentElement
+}
+
 function renderNotice(text) {
   const notice = document.createElement("p")
 
@@ -106,6 +111,10 @@ async function render(keepScroll) {
   renderRepo(entry)
   view.replaceChildren(renderEntry(entry))
 
+  const lines = view.querySelectorAll(".gutter .line").length
+
+  showRuler(entry.marks ?? [], lines, lines ? scroller() : null)
+
   if (tree) {
     sidebar.replaceChildren(renderSidebar(tree.entries, path))
   }
@@ -118,6 +127,7 @@ function show(keepScroll) {
     renderBreadcrumb()
     repoLine.hidden = true
     view.replaceChildren(renderNotice(String(error.message)))
+    showRuler([], 0, null)
   })
 }
 

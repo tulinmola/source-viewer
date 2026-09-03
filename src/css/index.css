@@ -392,6 +392,46 @@ html:has(#diff[open]) {
   }
 }
 
+/* The ruler is fixed over the right edge of the pane, so the pane keeps that width free. */
+#view:has(.code) {
+  padding-right: 20px;
+}
+
+#ruler {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  cursor: pointer;
+  touch-action: none;
+
+  & .band,
+  & .slider {
+    position: absolute;
+    left: 0;
+    right: 0;
+  }
+
+  & .added {
+    background: var(--green);
+  }
+
+  & .modified {
+    background: var(--amber);
+  }
+
+  & .deleted {
+    background: var(--red);
+  }
+
+  & .slider {
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+    border-radius: 3px;
+  }
+}
+
 @media (min-width: 900px) {
   body {
     display: grid;

@@ -51,7 +51,14 @@ the projects recursively: 167 directories and 769 files is 47 KB and 80ms, which
 the machinery for loading a branch at a time would be. Which folders are open is held in memory and
 seeded from the open file's ancestors, so it stays out of the URL.
 
-The client is nine modules and a stylesheet. `location.hash` is the path, which is the whole router.
+`ruler.js` draws the overview: the marks it already has, placed by line against the file's length.
+It is the one module that must know which element scrolls — `#view` on a wide screen, the document on
+a narrow one — so the scroller is handed to it rather than found. Its listeners hang off an
+`AbortController` that the next call aborts, because it is rebuilt on every render. A change of one
+line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
+and the ruler reports a neighbourhood rather than a line.
+
+The client is ten modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and
