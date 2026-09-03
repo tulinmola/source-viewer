@@ -7,9 +7,9 @@
   --text: #c9d1d9;
   --dim: #8b949e;
   --link: #58a6ff;
-  --staged: #3fb950;
-  --modified: #d29922;
-  --conflict: #f85149;
+  --green: #3fb950;
+  --amber: #d29922;
+  --red: #f85149;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
   color-scheme: dark;
@@ -131,7 +131,7 @@ header {
 
   & .dirty,
   & .ahead {
-    color: var(--modified);
+    color: var(--amber);
   }
 }
 
@@ -145,13 +145,13 @@ header {
   text-align: center;
 
   &.modified {
-    color: var(--modified);
-    background: color-mix(in srgb, var(--modified) 15%, transparent);
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 15%, transparent);
   }
 
   &.staged {
-    color: var(--staged);
-    background: color-mix(in srgb, var(--staged) 15%, transparent);
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 15%, transparent);
   }
 
   &.untracked {
@@ -160,8 +160,8 @@ header {
   }
 
   &.conflict {
-    color: var(--conflict);
-    background: color-mix(in srgb, var(--conflict) 18%, transparent);
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 18%, transparent);
   }
 }
 
@@ -183,12 +183,45 @@ header {
     position: sticky;
     left: 0;
     flex: none;
-    padding: 0.8rem 0.6rem;
+    padding: 0.8rem 0;
     background: var(--panel);
     border-right: 1px solid var(--line);
     color: var(--dim);
     text-align: right;
     user-select: none;
+  }
+
+  & .line {
+    display: block;
+    position: relative;
+    padding: 0 0.6rem;
+  }
+
+  & .line[data-mark] {
+    cursor: pointer;
+  }
+
+  & .added {
+    box-shadow: inset -3px 0 0 var(--green);
+  }
+
+  & .modified {
+    box-shadow: inset -3px 0 0 var(--amber);
+  }
+
+  & .flag::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -0.3em;
+    border-top: 0.3em solid transparent;
+    border-bottom: 0.3em solid transparent;
+    border-right: 0.4em solid var(--red);
+  }
+
+  & .flag.top::after {
+    top: -0.3em;
+    bottom: auto;
   }
 
   & .source {
@@ -207,4 +240,89 @@ header {
   padding: 2rem 1rem;
   color: var(--dim);
   font-size: 0.9rem;
+}
+
+/* A modal dialog does not stop the page behind it from scrolling, which on a touch
+   screen turns a tap outside the sheet into a drag of the page. */
+html:has(#diff[open]) {
+  overflow: hidden;
+}
+
+#diff {
+  position: fixed;
+  inset: auto 0 0;
+  /* A dialog is `width: fit-content` by default, so a wide hunk would make the sheet
+     wider than the screen; the insets decide instead, and the hunk scrolls inside it. */
+  width: auto;
+  max-width: none;
+  max-height: 70dvh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--mono);
+
+  /* The id would outrank the `dialog:not([open])` rule that hides a closed dialog. */
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &::backdrop {
+    background: #000c;
+  }
+
+  & header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+  }
+
+  & button {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.35rem 0.8rem;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    font-size: 0.75rem;
+  }
+
+  & .hunk {
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom));
+    font-size: 0.78rem;
+    line-height: 1.55;
+    white-space: pre;
+  }
+
+  /* As wide as the longest line so every tint ends together, never narrower than the sheet. */
+  & .rows {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  & .hunk span {
+    display: block;
+    padding: 0 1rem;
+  }
+
+  & .removed {
+    background: color-mix(in srgb, var(--red) 14%, transparent);
+    color: var(--red);
+  }
+
+  & .added {
+    background: color-mix(in srgb, var(--green) 14%, transparent);
+    color: var(--green);
+  }
 }

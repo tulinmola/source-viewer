@@ -1,6 +1,7 @@
 import { basename, relative, resolve, sep } from "node:path"
 import { readFile, readdir, stat } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
+import readDiff from "./git_diff.js"
 import readRepo from "./git_status.js"
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
@@ -68,7 +69,7 @@ function countUnder(changes, prefix) {
   return count
 }
 
-function markEntries(repo, target, entries) {
+function markChanges(repo, target, entries) {
   const prefix = relative(repo.root, target)
 
   for (const entry of entries) {
@@ -90,9 +91,7 @@ function markEntries(repo, target, entries) {
   }
 }
 
-// Outside any repository — the projects root — each child that is a repository of its
-// own carries its branch instead, which is what makes that first screen worth reading.
-async function markRepos(target, entries) {
+async function markChildRepos(target, entries) {
   const dirs = entries.filter(entry => entry.dir),
     repos = await Promise.all(
       dirs.map(function (entry) {
@@ -119,6 +118,40 @@ function summary(repo) {
   }
 }
 
+async function describeDirectory(path, target, repo) {
+  const entries = await readDirectory(target)
+
+  if (repo) {
+    markChanges(repo, target, entries)
+  } else {
+    await markChildRepos(target, entries)
+  }
+
+  return { path, dir: true, entries, ...(repo && { repo: summary(repo) }) }
+}
+
+async function describeFile(path, target, size, repo) {
+  const content = await readSource(target, size)
+
+  if (!repo) {
+    return { path, dir: false, size, ...content }
+  }
+
+  const inRepo = relative(repo.root, target),
+    change = repo.changes.get(inRepo),
+    marks = change && content.source ? await readDiff(repo.root, inRepo) : []
+
+  return {
+    path,
+    dir: false,
+    size,
+    ...content,
+    repo: summary(repo),
+    ...(change && { git: change }),
+    ...(marks.length && { marks })
+  }
+}
+
 async function describe(path) {
   const target = insideRoot(path)
 
@@ -135,28 +168,10 @@ async function describe(path) {
   const repo = await readRepo(ROOT, target)
 
   if (info.isDirectory()) {
-    const entries = await readDirectory(target)
-
-    if (repo) {
-      markEntries(repo, target, entries)
-    } else {
-      await markRepos(target, entries)
-    }
-
-    return { path, dir: true, entries, ...(repo && { repo: summary(repo) }) }
+    return describeDirectory(path, target, repo)
   }
 
-  const content = await readSource(target, info.size),
-    change = repo?.changes.get(relative(repo.root, target))
-
-  return {
-    path,
-    dir: false,
-    size: info.size,
-    ...content,
-    ...(repo && { repo: summary(repo) }),
-    ...(change && { git: change })
-  }
+  return describeFile(path, target, info.size, repo)
 }
 
 function json(res, status, value) {
@@ -176,14 +191,6 @@ function announce(server, changed) {
 function viewerApiPlugin() {
   return {
     name: "viewer-api",
-
-    // Watching the sibling projects means watching their node_modules unless said otherwise:
-    // Vite's own defaults are anchored to this project's root.
-    config() {
-      return {
-        server: { watch: { ignored: [`${ROOT}/**/node_modules/**`, `${ROOT}/**/.git/**`] } }
-      }
-    },
 
     configureServer(server) {
       server.watcher.add(ROOT)

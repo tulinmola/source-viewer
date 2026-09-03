@@ -17,15 +17,26 @@ Freshness rides Vite's HMR socket as a custom event, because that socket is alre
 configured to survive the proxy. A second channel — SSE, polling, a socket of our own — would
 buy nothing and would have to learn the proxy again.
 
-The watcher is told to skip `node_modules` and `.git`; Vite's own defaults are anchored to this
-project's root and do not reach the siblings. Without that the watcher takes on a quarter of a
-million files.
+The watcher is simply pointed at the projects root. Vite's default ignores are globs matched against
+absolute paths rather than anchored to this project, so every sibling's `node_modules` and `.git` is
+already excluded — 936 watches for 745 files. An ignore list of our own was measured to change
+nothing; do not add one back.
 
 `tools/git_status.js` walks up from the browsed path to the nearest `.git` — which may be a file, as
 a worktree's is — and reads one `git status --porcelain=v2 --branch --no-renames -uall -z`. `-uall`
 is not optional: without it git collapses a wholly untracked directory into a single entry and every
 file inside it goes unmarked. The call is ~20ms and runs per request rather than being cached, which
 is what keeps it honest.
+
+`tools/git_diff.js` reads `git diff HEAD -U0` and turns each hunk into a mark. `HEAD` rather than the
+index, so staged and unstaged changes arrive together and agree with the count in the header. A count
+omitted from a hunk header means one line: `@@ -6 +6,0 @@` is `-6,1 +6,0`.
+
+The marks are drawn in the gutter, never on the code itself, and that is not a stylistic choice.
+highlight.js emits spans that cross line boundaries — a block comment opens on one line and closes on
+another — so splitting its output on newlines yields rows with unbalanced markup. The gutter is
+generated per line and holds no such markup, so it can carry per-line decoration for free. Tinting the
+code rows themselves would first require reopening every span at each line break.
 
 Vite's watcher cannot see `.git`: its own default ignore covers it and settings merge by
 concatenation, so nothing we add can un-ignore it. The repository therefore refreshes when a file

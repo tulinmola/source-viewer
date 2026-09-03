@@ -35,6 +35,10 @@ own status, a folder carrying the count of what has changed beneath it. The proj
 no repository, so each project there names its own branch instead, which makes that first screen the
 one worth opening.
 
+A changed file carries its changes in the gutter: a green bar beside added lines, amber beside
+changed ones, a red flag where lines were removed. Tapping any of them shows that hunk as a real
+diff. An untracked file has none, because git has nothing to compare it against.
+
 The repository is read afresh on every request, so it follows a file being edited. It cannot follow a
 commit: the watcher is blind to `.git` and a commit touches no watched file. Returning to the tab
 asks again, which is when it matters from a phone.

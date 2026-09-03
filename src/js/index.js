@@ -31,6 +31,7 @@ function renderBreadcrumb() {
     root = html`<a href="#">projects</a>`
 
   breadcrumb.innerHTML = [root, ...crumbs].join(html`<span>/</span>`)
+  breadcrumb.scrollLeft = breadcrumb.scrollWidth
 }
 
 function renderRepo(entry) {
@@ -77,7 +78,9 @@ function renderEntry(entry) {
     return renderTree(path, entry.entries)
   }
 
-  return entry.reason ? renderNotice(entry.reason) : renderCode(path, entry.source)
+  return entry.reason
+    ? renderNotice(entry.reason)
+    : renderCode(path, entry.source, entry.marks ?? [])
 }
 
 async function render(keepScroll) {
