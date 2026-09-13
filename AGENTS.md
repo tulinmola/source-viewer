@@ -2,14 +2,18 @@
 
 ## What this is
 
-A dev-only reader for the sibling projects under `..`, served by Vite and reached through a proxy's
-authenticated port URL. It has no production mode and never will: `vite build` would produce a
-client with no server to answer it.
+A dev-only reader for the directory above this one — or whatever `VIEWER_ROOT` names — served by
+Vite and reached through a proxy's authenticated port URL. It has no production mode and never will:
+`vite build` would produce a client with no server to answer it.
+
+`VIEWER_PORT` moves it off 5478, so two can run at once over different trees. They share Vite's
+dependency cache without trouble; that was checked with both serving, rather than guarded against
+with a cache each.
 
 ## Architecture
 
 `tools/viewer_api_plugin.js` is the whole server. One endpoint, `GET /__viewer?path=`, answers with
-either a directory's entries or a file's text, and the path is resolved against the projects root
+either a directory's entries or a file's text, and the path is resolved against the root
 and refused if it leaves it. Vite's own file server cannot stand in for it: it transforms what it
 serves and has no listing.
 
@@ -47,10 +51,11 @@ changes and when the tab becomes visible again, never on the commit itself. Watc
 Past 900px the layout becomes a grid: header across the top, the tree on the left, the file on the
 right, each pane its own scroller. Below that width the page scrolls as one and the tree is never
 built — `matchMedia` decides, so a phone pays nothing for a sidebar it cannot see. `?tree=1` returns
-the projects recursively. Measured over five projects of some 770 files, that is tens of kilobytes
-and under a tenth of a second — far cheaper than the machinery for loading a branch at a time would
-be. Measure again before assuming it still holds for a much larger set. Which folders are open is held in memory and
-seeded from the open file's ancestors, so it stays out of the URL.
+the whole root recursively. Measured over five projects of some 770 files, that is tens of
+kilobytes and under a tenth of a second — far cheaper than the machinery for loading a branch at a
+time would be. On a root five times the size it is about 210 KB and a fifth of a second,
+which still holds; measure again before assuming it does for anything much larger. Which folders
+are open is held in memory and seeded from the open file's ancestors, so it stays out of the URL.
 
 `ruler.js` draws the overview: the marks it already has, placed by line against the file's length.
 It is the one module that must know which element scrolls — `#view` on a wide screen, the document on

@@ -1,7 +1,7 @@
 import { defineConfig } from "vite"
 import viewerApiPlugin from "./tools/viewer_api_plugin.js"
 
-const PORT = 5478
+const PORT = Number(process.env.VIEWER_PORT ?? 5478)
 
 // The proxy publishes every workspace port under this authenticated template.
 function proxyHost() {

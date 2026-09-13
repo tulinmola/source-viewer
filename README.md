@@ -31,7 +31,14 @@ npm install
 npm start
 ```
 
-It listens on port 5478; change that in `vite.config.js` if it collides with something.
+It listens on port 5478 and reads the directory above it. `VIEWER_PORT` and `VIEWER_ROOT` change
+either, which is also how a second viewer runs beside the first over another tree:
+
+```sh
+VIEWER_ROOT=~/elsewhere VIEWER_PORT=5479 npm start
+```
+
+Each names its root in the breadcrumb and the tab, so two open side by side can be told apart.
 
 The proxy gives the workspace one host per port and leaves the pattern for them in the environment.
 The viewer reads it there to let its own host through Vite, so the address answers with no further

@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url"
 import readDiff from "./git_diff.js"
 import readRepo from "./git_status.js"
 
-const ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
+const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
+  ROOT = resolve(process.env.VIEWER_ROOT ?? DEFAULT_ROOT),
   HIDDEN = new Set(["node_modules", ".git"]),
   MAX_BYTES = 1024 * 1024
 
@@ -221,6 +222,11 @@ function announce(server, changed) {
 function viewerApiPlugin() {
   return {
     name: "viewer-api",
+
+    transformIndexHtml() {
+      const name = basename(ROOT)
+      return [{ tag: "meta", attrs: { name: "viewer-root", content: name }, injectTo: "head" }]
+    },
 
     configureServer(server) {
       server.watcher.add(ROOT)

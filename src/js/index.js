@@ -7,6 +7,7 @@ import showRuler from "./ruler"
 
 const REFRESH_DELAY = 60,
   wide = matchMedia("(min-width: 900px)"),
+  rootName = document.querySelector('meta[name="viewer-root"]').content,
   breadcrumb = document.getElementById("breadcrumb"),
   repoLine = document.getElementById("repo"),
   sidebar = document.getElementById("sidebar"),
@@ -32,7 +33,7 @@ function crumbMarkup(names, index) {
 function renderBreadcrumb() {
   const names = path ? path.split("/") : [],
     crumbs = names.map((_name, index) => crumbMarkup(names, index)),
-    root = html`<a href="#">projects</a>`
+    root = html`<a href="#">${escapeMarkup(rootName)}</a>`
 
   breadcrumb.innerHTML = [root, ...crumbs].join(html`<span>/</span>`)
   breadcrumb.scrollLeft = breadcrumb.scrollWidth
@@ -145,6 +146,7 @@ function affectsView(changed) {
   return (cut < 0 ? "" : changed.slice(0, cut)) == path
 }
 
+document.title = `${rootName} · Source Viewer`
 addEventListener("hashchange", onLocationChange)
 wide.addEventListener("change", () => show(true))
 onLocationChange()
