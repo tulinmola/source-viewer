@@ -54,7 +54,10 @@ Files are watched. Editing a file you are reading redraws it where you left off;
 one redraws the listing you are looking at. Nothing is polled: the notice travels down the same
 socket Vite already keeps open for hot reloading.
 
-A file over a megabyte, or one holding a null byte, is reported rather than rendered.
+A file over a megabyte, or one holding a null byte, is reported rather than rendered — unless it is
+an image, which is shown instead: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO and SVG. One only a few
+pixels across is enlarged by a whole number, so pixel art keeps its pixels square, and an SVG is
+drawn above its own source, which keeps its diff marks.
 
 Where a directory belongs to a git repository, a line under the breadcrumb names the branch, the
 head, how far it has drifted from its upstream, and how many files are changed; entries carry their

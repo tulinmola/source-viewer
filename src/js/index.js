@@ -1,6 +1,7 @@
 import { escapeMarkup, hashFor, html } from "./lang"
 import fetchEntry from "./api"
 import renderCode from "./code"
+import renderImage from "./image"
 import renderSidebar from "./sidebar"
 import renderTree from "./tree"
 import showRuler from "./ruler"
@@ -84,12 +85,18 @@ function renderNotice(text) {
 
 function renderEntry(entry) {
   if (entry.dir) {
-    return renderTree(path, entry.entries)
+    return [renderTree(path, entry.entries)]
   }
 
-  return entry.reason
-    ? renderNotice(entry.reason)
-    : renderCode(path, entry.source, entry.marks ?? [])
+  const parts = entry.image ? [renderImage(path, entry)] : []
+
+  if (entry.source != null) {
+    parts.push(renderCode(path, entry.source, entry.marks ?? []))
+  } else if (entry.reason) {
+    parts.push(renderNotice(entry.reason))
+  }
+
+  return parts
 }
 
 // The tree is where the file was chosen, so its place is kept even on a navigation;
@@ -110,11 +117,13 @@ async function render(keepScroll) {
 
   renderBreadcrumb()
   renderRepo(entry)
-  view.replaceChildren(renderEntry(entry))
+  view.replaceChildren(...renderEntry(entry))
 
   const lines = view.querySelectorAll(".gutter .line").length
 
-  showRuler(entry.marks ?? [], lines, lines ? scroller() : null)
+  // Bands are placed by line against the whole scroll, so a picture above an SVG's source
+  // would shift every one of them.
+  showRuler(entry.marks ?? [], lines, lines && !entry.image ? scroller() : null)
 
   if (tree) {
     sidebar.replaceChildren(renderSidebar(tree.entries, path))

@@ -12,10 +12,10 @@ with a cache each.
 
 ## Architecture
 
-`tools/viewer_api_plugin.js` is the whole server. One endpoint, `GET /__viewer?path=`, answers with
-either a directory's entries or a file's text, and the path is resolved against the root
-and refused if it leaves it. Vite's own file server cannot stand in for it: it transforms what it
-serves and has no listing.
+`tools/viewer_api_plugin.js` is the whole server. `GET /__viewer?path=` answers with either a
+directory's entries or a file's text, and the path is resolved against the root and refused if it
+leaves it; `/__viewer/raw` beside it streams an image's bytes. Vite's own file server cannot stand
+in for either: it transforms what it serves and has no listing.
 
 Freshness rides Vite's HMR socket as a custom event, because that socket is already open. A second
 channel — SSE, polling, a socket of our own — would buy nothing. The socket needs no configuring:
@@ -43,6 +43,19 @@ another — so splitting its output on newlines yields rows with unbalanced mark
 generated per line and holds no such markup, so it can carry per-line decoration for free. Tinting the
 code rows themselves would first require reopening every span at each line break.
 
+An image is not read as text. A describe answers with an `image` address, and `/__viewer/raw`
+streams the bytes — refusing any extension that is not an image type, so it cannot become a general
+file server on the viewer's origin. Its responses carry `nosniff` and a `sandbox` policy: an SVG
+opened at that address would otherwise run script with the reach of the whole server. The address
+carries the file's modification time, which is what makes a changed image redraw rather than come
+back from the browser's memory.
+
+An SVG is both picture and source, and is marked `vector`: it has no pixels to count, and a browser
+reports one drawn from a viewBox alone as 150 × 150. The ruler is withheld from it, because its
+bands are placed by line against the whole scroll and the picture above would shift all of them. A
+raster image a few pixels across is enlarged by a whole number towards 320px under
+`image-rendering: pixelated`, so its pixels stay square.
+
 Vite's watcher cannot see `.git`: its own default ignore covers it and settings merge by
 concatenation, so nothing we add can un-ignore it. The repository therefore refreshes when a file
 changes and when the tab becomes visible again, never on the commit itself. Watching `HEAD` and
@@ -64,7 +77,7 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is ten modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is eleven modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and

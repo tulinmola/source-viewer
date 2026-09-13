@@ -1,13 +1,27 @@
-import { basename, relative, resolve, sep } from "node:path"
+import { basename, extname, relative, resolve, sep } from "node:path"
 import { readFile, readdir, stat } from "node:fs/promises"
+import { createReadStream } from "node:fs"
 import { fileURLToPath } from "node:url"
 import readDiff from "./git_diff.js"
 import readRepo from "./git_status.js"
 
 const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   ROOT = resolve(process.env.VIEWER_ROOT ?? DEFAULT_ROOT),
+  ENDPOINT = "/__viewer",
   HIDDEN = new Set(["node_modules", ".git"]),
-  MAX_BYTES = 1024 * 1024
+  MAX_BYTES = 1024 * 1024,
+  SVG = "image/svg+xml",
+  IMAGE_TYPES = new Map([
+    ["avif", "image/avif"],
+    ["bmp", "image/bmp"],
+    ["gif", "image/gif"],
+    ["ico", "image/x-icon"],
+    ["jpeg", "image/jpeg"],
+    ["jpg", "image/jpeg"],
+    ["png", "image/png"],
+    ["svg", SVG],
+    ["webp", "image/webp"]
+  ])
 
 function insideRoot(path) {
   const target = resolve(ROOT, path)
@@ -17,6 +31,18 @@ function insideRoot(path) {
   }
 
   return target
+}
+
+function imageTypeOf(target) {
+  const extension = extname(target).slice(1).toLowerCase()
+  return IMAGE_TYPES.get(extension)
+}
+
+// The modification time is in the address so that an image changed on disk gets a new one,
+// which is all that stops a browser redrawing the old picture from memory.
+function imageUrl(path, info) {
+  const query = new URLSearchParams({ path, v: Math.round(info.mtimeMs) })
+  return `${ENDPOINT}/raw?${query}`
 }
 
 function compareEntries(one, other) {
@@ -161,11 +187,15 @@ async function describeDirectory(path, target, repo) {
   return { path, dir: true, entries, ...(repo && { repo: summary(repo) }) }
 }
 
-async function describeFile(path, target, size, repo) {
-  const content = await readSource(target, size)
+async function describeFile(path, target, info, repo) {
+  const type = imageTypeOf(target),
+    raster = type && type != SVG,
+    content = raster ? {} : await readSource(target, info.size),
+    image = type ? { image: imageUrl(path, info), ...(type == SVG && { vector: true }) } : {},
+    size = info.size
 
   if (!repo) {
-    return { path, dir: false, size, ...content }
+    return { path, dir: false, size, ...content, ...image }
   }
 
   const inRepo = relative(repo.root, target),
@@ -177,6 +207,7 @@ async function describeFile(path, target, size, repo) {
     dir: false,
     size,
     ...content,
+    ...image,
     repo: summary(repo),
     ...(change && { git: change }),
     ...(marks.length && { marks })
@@ -202,13 +233,36 @@ async function describe(path, recursive) {
     return recursive ? describeTree(path, target, repo) : describeDirectory(path, target, repo)
   }
 
-  return describeFile(path, target, info.size, repo)
+  return describeFile(path, target, info, repo)
 }
 
 function json(res, status, value) {
   res.statusCode = status
   res.setHeader("Content-Type", "application/json")
   res.end(JSON.stringify(value))
+}
+
+async function sendImage(res, path) {
+  const target = insideRoot(path),
+    type = target && imageTypeOf(target),
+    info = type && (await stat(target).catch(() => null))
+
+  if (!info) {
+    json(res, 404, { error: "no such image" })
+    return
+  }
+
+  const stream = createReadStream(target)
+
+  res.setHeader("Content-Type", type)
+  res.setHeader("Content-Length", info.size)
+  res.setHeader("Cache-Control", "no-cache")
+  res.setHeader("X-Content-Type-Options", "nosniff")
+  // An SVG opened at this address on its own would run its scripts in the viewer's origin,
+  // and from there could read every file this server can.
+  res.setHeader("Content-Security-Policy", "sandbox")
+  stream.on("error", () => res.destroy())
+  stream.pipe(res)
 }
 
 function announce(server, changed) {
@@ -232,10 +286,15 @@ function viewerApiPlugin() {
       server.watcher.add(ROOT)
       server.watcher.on("all", (_event, changed) => announce(server, changed))
 
-      server.middlewares.use("/__viewer", function (req, res) {
+      server.middlewares.use(ENDPOINT, function (req, res) {
         const url = new URL(req.url, "http://viewer"),
           path = url.searchParams.get("path") ?? "",
           recursive = url.searchParams.has("tree")
+
+        if (url.pathname == "/raw") {
+          sendImage(res, path).catch(error => json(res, 500, { error: String(error) }))
+          return
+        }
 
         describe(path, recursive)
           .then(entry =>
