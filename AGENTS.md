@@ -22,6 +22,11 @@ channel — SSE, polling, a socket of our own — would buy nothing. The socket 
 Vite's client infers it from the page's own origin, which is right both on localhost and behind
 the proxy. An `hmr` block naming `wss` and port 443 was tried and only broke localhost.
 
+The proxy's host is not in the config. Vite learns it from `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`
+in the environment, because the host is the workspace's and not the project's. The config once
+derived it from a variable the proxy sets, and the server then refused its own address whenever
+it was started from a shell without that variable — so do not add it back.
+
 The watcher is simply pointed at the projects root. Vite's default ignores are globs matched against
 absolute paths rather than anchored to this project, so every sibling's `node_modules` and `.git` is
 already excluded. An ignore list of our own was measured to change nothing — the watch count was

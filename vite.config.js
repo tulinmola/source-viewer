@@ -3,27 +3,11 @@ import viewerApiPlugin from "./tools/viewer_api_plugin.js"
 
 const PORT = Number(process.env.VIEWER_PORT ?? 5478)
 
-// The proxy publishes every workspace port under this authenticated template.
-function proxyHost() {
-  const uri = process.env.VSCODE_PROXY_URI
-  if (!uri) {
-    return null
-  }
-
-  const url = new URL(uri.replace("{{port}}", PORT))
-  return url.host
-}
-
-export default defineConfig(function () {
-  const host = proxyHost()
-
-  return {
-    root: "./src",
-    server: {
-      port: PORT,
-      strictPort: true,
-      ...(host && { allowedHosts: [host] })
-    },
-    plugins: [viewerApiPlugin()]
-  }
+export default defineConfig({
+  root: "./src",
+  server: {
+    port: PORT,
+    strictPort: true
+  },
+  plugins: [viewerApiPlugin()]
 })

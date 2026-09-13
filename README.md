@@ -40,9 +40,18 @@ VIEWER_ROOT=~/elsewhere VIEWER_PORT=5479 npm start
 
 Each names its root in the breadcrumb and the tab, so two open side by side can be told apart.
 
-The proxy gives the workspace one host per port and leaves the pattern for them in the environment.
-The viewer reads it there to let its own host through Vite, so the address answers with no further
-configuration.
+A proxy that gives each port a host name of its own finds Vite refusing those names, because Vite
+answers only hosts it has been told about. The names belong to the workspace rather than to this
+project, so they are allowed from the environment — once, for every Vite server on the workspace
+and on any port:
+
+```sh
+export __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.<your-proxy-domain>
+```
+
+The leading dot admits the host of every port under that domain. Do not reach for
+`server.allowedHosts: true` instead: it lets any website reach the server through DNS rebinding,
+and this server hands out your source.
 
 ## What it shows
 
