@@ -63,7 +63,8 @@ Files are watched. Editing a file you are reading redraws it where you left off;
 one redraws the listing you are looking at. Nothing is polled: the notice travels down the same
 socket Vite already keeps open for hot reloading.
 
-A file holding a null byte is dumped as hex and characters, the first 64 KB of it. An image is shown
+A file holding a null byte is dumped as hex and characters, the first 64 KB of it. A PDF is shown
+where it stands, and a large one waits for a tap before it begins arriving. An image is shown
 rather than refused: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO and SVG. One only a few
 pixels across is enlarged by a whole number, so pixel art keeps its pixels square, and an SVG is
 drawn above its own source, which keeps its diff marks.

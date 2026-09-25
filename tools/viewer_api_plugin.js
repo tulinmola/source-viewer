@@ -13,7 +13,8 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   MAX_BYTES = 1024 * 1024,
   HEX_BYTES = 64 * 1024,
   SVG = "image/svg+xml",
-  IMAGE_TYPES = new Map([
+  PDF = "application/pdf",
+  RAW_TYPES = new Map([
     ["avif", "image/avif"],
     ["bmp", "image/bmp"],
     ["gif", "image/gif"],
@@ -21,6 +22,7 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
     ["jpeg", "image/jpeg"],
     ["jpg", "image/jpeg"],
     ["png", "image/png"],
+    ["pdf", PDF],
     ["svg", SVG],
     ["webp", "image/webp"]
   ])
@@ -35,14 +37,18 @@ function insideRoot(path) {
   return target
 }
 
-function imageTypeOf(target) {
-  const extension = extname(target).slice(1).toLowerCase()
-  return IMAGE_TYPES.get(extension)
+function extensionOf(target) {
+  return extname(target).slice(1).toLowerCase()
+}
+
+function rawTypeOf(target) {
+  const extension = extensionOf(target)
+  return RAW_TYPES.get(extension)
 }
 
 // The modification time is in the address so that an image changed on disk gets a new one,
 // which is all that stops a browser redrawing the old picture from memory.
-function imageUrl(path, info) {
+function rawAddress(path, info) {
   const query = new URLSearchParams({ path, v: Math.round(info.mtimeMs) })
   return `${ENDPOINT}/raw?${query}`
 }
@@ -209,15 +215,27 @@ async function describeDirectory(path, target, repo) {
   return { path, dir: true, entries, ...(repo && { repo: summary(repo) }) }
 }
 
+function shownAs(path, info, type) {
+  if (type == PDF) {
+    return { pdf: rawAddress(path, info) }
+  }
+
+  if (!type) {
+    return {}
+  }
+
+  return { image: rawAddress(path, info), ...(type == SVG && { vector: true }) }
+}
+
 async function describeFile(path, target, info, repo) {
-  const type = imageTypeOf(target),
-    raster = type && type != SVG,
-    content = raster ? {} : await readSource(target, info.size),
-    image = type ? { image: imageUrl(path, info), ...(type == SVG && { vector: true }) } : {},
+  const type = rawTypeOf(target),
+    read = !type || type == SVG,
+    content = read ? await readSource(target, info.size) : {},
+    shown = shownAs(path, info, type),
     size = info.size
 
   if (!repo) {
-    return { path, dir: false, size, ...content, ...image }
+    return { path, dir: false, size, ...content, ...shown }
   }
 
   const inRepo = relative(repo.root, target),
@@ -229,7 +247,7 @@ async function describeFile(path, target, info, repo) {
     dir: false,
     size,
     ...content,
-    ...image,
+    ...shown,
     repo: summary(repo),
     ...(change && { git: change }),
     ...(marks.length && { marks })
@@ -264,25 +282,62 @@ function json(res, status, value) {
   res.end(JSON.stringify(value))
 }
 
-async function sendImage(res, path) {
+// A manual of a hundred megabytes is unreadable if the whole of it must arrive before its
+// first page, so the part a reader asks for is the part that is sent.
+function rangeOf(header, size) {
+  const match = /^bytes=(?<from>\d*)-(?<to>\d*)$/u.exec(header ?? "")
+
+  if (!match || (!match.groups.from && !match.groups.to)) {
+    return null
+  }
+
+  const { from, to } = match.groups,
+    start = from ? Number(from) : Math.max(size - Number(to), 0),
+    last = to ? Number(to) : size - 1,
+    end = from ? Math.min(last, size - 1) : size - 1
+
+  return { start, end }
+}
+
+async function sendRaw(req, res, path) {
   const target = insideRoot(path),
-    type = target && imageTypeOf(target),
+    type = target && rawTypeOf(target),
     info = type && (await stat(target).catch(() => null))
 
   if (!info) {
-    json(res, 404, { error: "no such image" })
+    json(res, 404, { error: "no such file" })
     return
   }
 
-  const stream = createReadStream(target)
+  const range = rangeOf(req.headers.range, info.size)
+
+  // A range that starts past the end asks for nothing, and answering it with the whole file
+  // would send a hundred megabytes to a reader who asked for none of it.
+  if (range && (range.start > range.end || range.start >= info.size)) {
+    res.statusCode = 416
+    res.setHeader("Content-Range", `bytes */${info.size}`)
+    res.end()
+    return
+  }
+
+  const stream = createReadStream(target, range ?? {})
 
   res.setHeader("Content-Type", type)
-  res.setHeader("Content-Length", info.size)
+  res.setHeader("Accept-Ranges", "bytes")
   res.setHeader("Cache-Control", "no-cache")
   res.setHeader("X-Content-Type-Options", "nosniff")
   // An SVG opened at this address on its own would run its scripts in the viewer's origin,
   // and from there could read every file this server can.
   res.setHeader("Content-Security-Policy", "sandbox")
+
+  if (range) {
+    res.statusCode = 206
+    res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${info.size}`)
+    res.setHeader("Content-Length", range.end - range.start + 1)
+  } else {
+    res.setHeader("Content-Length", info.size)
+  }
+
   stream.on("error", () => res.destroy())
   stream.pipe(res)
 }
@@ -314,7 +369,7 @@ function viewerApiPlugin() {
           recursive = url.searchParams.has("tree")
 
         if (url.pathname == "/raw") {
-          sendImage(res, path).catch(error => json(res, 500, { error: String(error) }))
+          sendRaw(req, res, path).catch(error => json(res, 500, { error: String(error) }))
           return
         }
 

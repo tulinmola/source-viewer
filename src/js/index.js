@@ -3,6 +3,7 @@ import fetchEntry from "./api"
 import renderCode from "./code"
 import renderHex from "./hex"
 import renderImage from "./image"
+import renderPdf from "./pdf"
 import renderSidebar from "./sidebar"
 import renderTree from "./tree"
 import showRuler from "./ruler"
@@ -93,6 +94,9 @@ function renderEntry(entry) {
 
   if (entry.image) {
     parts.push(renderImage(path, entry))
+  }
+  if (entry.pdf) {
+    parts.push(renderPdf(entry))
   }
   if (entry.bytes) {
     parts.push(renderHex(entry))

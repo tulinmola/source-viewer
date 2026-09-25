@@ -48,10 +48,12 @@ another — so splitting its output on newlines yields rows with unbalanced mark
 generated per line and holds no such markup, so it can carry per-line decoration for free. Tinting the
 code rows themselves would first require reopening every span at each line break.
 
-An image is not read as text. A describe answers with an `image` address, and `/__viewer/raw`
-streams the bytes — refusing any extension that is not an image type, so it cannot become a general
-file server on the viewer's origin. Its responses carry `nosniff` and a `sandbox` policy: an SVG
-opened at that address would otherwise run script with the reach of the whole server. The address
+An image or a PDF is not read as text. A describe answers with an address, and `/__viewer/raw`
+streams the bytes — refusing any extension that is neither, so it cannot become a general file
+server on the viewer's origin. Its responses carry `nosniff` and a `sandbox` policy: an SVG opened
+at that address would otherwise run script with the reach of the whole server, and that policy was
+checked not to stop a browser drawing a PDF. They also answer byte ranges, without which a manual of
+a hundred megabytes must arrive whole before its first page. The address
 carries the file's modification time, which is what makes a changed image redraw rather than come
 back from the browser's memory.
 
@@ -63,7 +65,8 @@ raster image a few pixels across is enlarged by a whole number towards 320px und
 
 A file holding a null byte arrives as `bytes`: the first 64 KB, in base64, drawn as hex and
 characters. 64 KB rather than the megabyte a text file may have, because a megabyte of dump is some
-five megabytes of text in the page. What a file is, is decided by its head rather than its length:
+five megabytes of text in the page. A PDF over 8 MB waits for a tap before it begins arriving,
+since opening a file should not start a hundred-megabyte download. What a file is, is decided by its head rather than its length:
 a dump of the first 64 KB is worth having whatever the size, while only text has to be read whole
 to be shown at all.
 
@@ -88,7 +91,7 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is twelve modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is thirteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and
