@@ -313,6 +313,25 @@ html:has(#diff[open]) {
   overflow: hidden;
 }
 
+.hex {
+  margin: 0;
+  padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+
+  & pre {
+    overflow-x: auto;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  & figcaption {
+    margin-top: 0.7rem;
+    color: var(--dim);
+    font-size: 0.75rem;
+  }
+}
+
 #diff {
   position: fixed;
   inset: auto 0 0;

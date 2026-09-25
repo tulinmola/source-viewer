@@ -1,6 +1,7 @@
 import { escapeMarkup, hashFor, html } from "./lang"
 import fetchEntry from "./api"
 import renderCode from "./code"
+import renderHex from "./hex"
 import renderImage from "./image"
 import renderSidebar from "./sidebar"
 import renderTree from "./tree"
@@ -88,7 +89,14 @@ function renderEntry(entry) {
     return [renderTree(path, entry.entries)]
   }
 
-  const parts = entry.image ? [renderImage(path, entry)] : []
+  const parts = []
+
+  if (entry.image) {
+    parts.push(renderImage(path, entry))
+  }
+  if (entry.bytes) {
+    parts.push(renderHex(entry))
+  }
 
   if (entry.source != null) {
     parts.push(renderCode(path, entry.source, entry.marks ?? []))

@@ -61,6 +61,12 @@ bands are placed by line against the whole scroll and the picture above would sh
 raster image a few pixels across is enlarged by a whole number towards 320px under
 `image-rendering: pixelated`, so its pixels stay square.
 
+A file holding a null byte arrives as `bytes`: the first 64 KB, in base64, drawn as hex and
+characters. 64 KB rather than the megabyte a text file may have, because a megabyte of dump is some
+five megabytes of text in the page. What a file is, is decided by its head rather than its length:
+a dump of the first 64 KB is worth having whatever the size, while only text has to be read whole
+to be shown at all.
+
 Vite's watcher cannot see `.git`: its own default ignore covers it and settings merge by
 concatenation, so nothing we add can un-ignore it. The repository therefore refreshes when a file
 changes and when the tab becomes visible again, never on the commit itself. Watching `HEAD` and
@@ -82,7 +88,7 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is eleven modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is twelve modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and

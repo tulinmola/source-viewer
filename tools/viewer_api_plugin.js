@@ -1,5 +1,6 @@
 import { basename, extname, relative, resolve, sep } from "node:path"
-import { readFile, readdir, stat } from "node:fs/promises"
+import { open, readFile, readdir, stat } from "node:fs/promises"
+import { Buffer } from "node:buffer"
 import { createReadStream } from "node:fs"
 import { fileURLToPath } from "node:url"
 import readDiff from "./git_diff.js"
@@ -10,6 +11,7 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   ENDPOINT = "/__viewer",
   HIDDEN = new Set(["node_modules", ".git"]),
   MAX_BYTES = 1024 * 1024,
+  HEX_BYTES = 64 * 1024,
   SVG = "image/svg+xml",
   IMAGE_TYPES = new Map([
     ["avif", "image/avif"],
@@ -70,16 +72,36 @@ async function readDirectory(target) {
   return entries.sort(compareEntries)
 }
 
+async function readHead(target, length) {
+  const handle = await open(target),
+    head = Buffer.alloc(length)
+
+  try {
+    const { bytesRead } = await handle.read(head, 0, length, 0)
+    return head.subarray(0, bytesRead)
+  } finally {
+    await handle.close()
+  }
+}
+
+// What a file is, is decided by its head rather than its length: a dump of the first 64 KB is
+// worth having whatever the size, while only text has to be read whole to be shown at all.
 async function readSource(target, size) {
+  const head = await readHead(target, HEX_BYTES)
+
+  if (head.includes(0)) {
+    return { bytes: head.toString("base64"), clipped: size > head.length }
+  }
+
+  if (size <= head.length) {
+    return { source: head.toString("utf8") }
+  }
+
   if (size > MAX_BYTES) {
     return { reason: "too large to display" }
   }
 
   const data = await readFile(target)
-
-  if (data.includes(0)) {
-    return { reason: "binary file" }
-  }
 
   return { source: data.toString("utf8") }
 }
