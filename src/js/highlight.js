@@ -17,69 +17,31 @@ import xml from "highlight.js/lib/languages/xml"
 import yaml from "highlight.js/lib/languages/yaml"
 
 const LANGUAGES = {
-    bash,
-    c,
-    cpp,
-    css,
-    ini,
-    javascript,
-    json,
-    makefile,
-    markdown,
-    python,
-    rust,
-    scss,
-    x86asm,
-    xml,
-    yaml
-  },
-  EXTENSIONS = {
-    asm: "x86asm",
-    bash: "bash",
-    c: "c",
-    cc: "cpp",
-    cjs: "javascript",
-    cpp: "cpp",
-    css: "css",
-    h: "c",
-    hpp: "cpp",
-    htm: "xml",
-    html: "xml",
-    ini: "ini",
-    js: "javascript",
-    json: "json",
-    md: "markdown",
-    mjs: "javascript",
-    py: "python",
-    rs: "rust",
-    s: "x86asm",
-    scss: "scss",
-    sh: "bash",
-    svg: "xml",
-    toml: "ini",
-    xml: "xml",
-    yaml: "yaml",
-    yml: "yaml"
-  },
-  NAMES = {
-    ".prettierrc": "json",
-    Dockerfile: "bash",
-    Makefile: "makefile"
-  }
+  bash,
+  c,
+  cpp,
+  css,
+  ini,
+  javascript,
+  json,
+  makefile,
+  markdown,
+  python,
+  rust,
+  scss,
+  x86asm,
+  xml,
+  yaml
+}
 
 for (const [name, language] of Object.entries(LANGUAGES)) {
   hljs.registerLanguage(name, language)
 }
 
-function languageFor(name) {
-  const extension = name.split(".").pop().toLowerCase()
-  return NAMES[name] ?? EXTENSIONS[extension]
-}
-
-function highlight(name, source) {
-  const language = languageFor(name)
-
-  if (!language) {
+// A fenced code block names its language directly, and hljs knows each one's aliases, so
+// what it does not recognise is shown as plain text rather than refused.
+function highlight(language, source) {
+  if (!language || !hljs.getLanguage(language)) {
     return escapeMarkup(source)
   }
 

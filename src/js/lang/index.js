@@ -23,4 +23,9 @@ function hashFor(path) {
   return `#${segments.map(encodeURIComponent).join("/")}`
 }
 
-export { escapeMarkup, formatSize, hashFor, html }
+function rawUrl(path) {
+  const query = new URLSearchParams({ path })
+  return `/__viewer/raw?${query}`
+}
+
+export { escapeMarkup, formatSize, hashFor, html, rawUrl }

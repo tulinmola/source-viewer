@@ -53,9 +53,11 @@ streams the bytes — refusing any extension that is neither, so it cannot becom
 server on the viewer's origin. Its responses carry `nosniff` and a `sandbox` policy: an SVG opened
 at that address would otherwise run script with the reach of the whole server, and that policy was
 checked not to stop a browser drawing a PDF. They also answer byte ranges, without which a manual of
-a hundred megabytes must arrive whole before its first page. The address
-carries the file's modification time, which is what makes a changed image redraw rather than come
-back from the browser's memory.
+a hundred megabytes must arrive whole before its first page. The address carries the file's
+modification time, which is what makes a changed image redraw rather than come back from the
+browser's memory. An image embedded in a document has no such address to be given, so the
+responses carry `Last-Modified` too: with a validator to revalidate against, `no-cache` is enough
+to keep a redrawn picture current.
 
 An SVG is both picture and source, and is marked `vector`: it has no pixels to count, and a browser
 reports one drawn from a viewBox alone as 150 × 150. The ruler is withheld from it, because its
@@ -63,12 +65,26 @@ bands are placed by line against the whole scroll and the picture above would sh
 raster image a few pixels across is enlarged by a whole number towards 320px under
 `image-rendering: pixelated`, so its pixels stay square.
 
+A markdown file is a document first. `markdown.js` renders it with markdown-it in the browser, from
+the source already fetched, so switching back to source costs no request. `html: false` escapes
+markup written into a document rather than running it. Links and images are resolved against the
+file's own directory — images to `/__viewer/raw`, links into the tree to a hash — which is what
+makes a doc's pictures appear and its cross-references work; one beginning with `/` is resolved
+against the root instead, as a browser would. A link within the document is a different thing
+again, and is marked as one: the hash is the path, so following it would ask for a file named
+after a heading rather than move to it. It scrolls, and the headings are given slugs to scroll to.
+The rendering happens in a template, whose document is inert, so the pictures do not start
+arriving at the addresses they were written with before those are rewritten. Front matter is
+dropped: a line of dashes under text is a heading to markdown, so a doc's metadata would otherwise
+open it as its title. Which view is showing is held in
+memory, like the tree's open folders, so it stays out of the URL. A preview has no lines, so the
+gutter, the marks and the ruler belong to source alone. `highlight.js` takes a language rather than
+a file name, because a fence names one directly, and `language.js` maps a file name to one.
+
 A file holding a null byte arrives as `bytes`: the first 64 KB, in base64, drawn as hex and
 characters. 64 KB rather than the megabyte a text file may have, because a megabyte of dump is some
-five megabytes of text in the page. A PDF over 8 MB waits for a tap before it begins arriving,
-since opening a file should not start a hundred-megabyte download. What a file is, is decided by its head rather than its length:
-a dump of the first 64 KB is worth having whatever the size, while only text has to be read whole
-to be shown at all.
+five megabytes of text in the page. A PDF over 8 MB waits for a tap before it begins arriving, since
+opening a file should not start a hundred-megabyte download.
 
 Vite's watcher cannot see `.git`: its own default ignore covers it and settings merge by
 concatenation, so nothing we add can un-ignore it. The repository therefore refreshes when a file
@@ -91,11 +107,11 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is thirteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is fifteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
-`lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor` and
-`html`. One export a file means one unit of behaviour; a six-line helper is not one, and a folder
+`lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor`,
+`html` and `rawUrl`. One export a file means one unit of behaviour; a six-line helper is not one, and a folder
 index is where such helpers belong rather than in a file each.
 
 ## Deliberately absent

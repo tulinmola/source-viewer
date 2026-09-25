@@ -14,6 +14,7 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   HEX_BYTES = 64 * 1024,
   SVG = "image/svg+xml",
   PDF = "application/pdf",
+  MARKDOWN = new Set(["markdown", "md"]),
   RAW_TYPES = new Map([
     ["avif", "image/avif"],
     ["bmp", "image/bmp"],
@@ -232,10 +233,12 @@ async function describeFile(path, target, info, repo) {
     read = !type || type == SVG,
     content = read ? await readSource(target, info.size) : {},
     shown = shownAs(path, info, type),
+    markdown =
+      MARKDOWN.has(extensionOf(target)) && content.source != null ? { markdown: true } : {},
     size = info.size
 
   if (!repo) {
-    return { path, dir: false, size, ...content, ...shown }
+    return { path, dir: false, size, ...content, ...shown, ...markdown }
   }
 
   const inRepo = relative(repo.root, target),
@@ -248,6 +251,7 @@ async function describeFile(path, target, info, repo) {
     size,
     ...content,
     ...shown,
+    ...markdown,
     repo: summary(repo),
     ...(change && { git: change }),
     ...(marks.length && { marks })
@@ -325,6 +329,9 @@ async function sendRaw(req, res, path) {
   res.setHeader("Content-Type", type)
   res.setHeader("Accept-Ranges", "bytes")
   res.setHeader("Cache-Control", "no-cache")
+  // Without a validator there is nothing for the browser to revalidate against, and an image
+  // embedded in a document has no modification time in its address to fall back on.
+  res.setHeader("Last-Modified", info.mtime.toUTCString())
   res.setHeader("X-Content-Type-Options", "nosniff")
   // An SVG opened at this address on its own would run its scripts in the viewer's origin,
   // and from there could read every file this server can.

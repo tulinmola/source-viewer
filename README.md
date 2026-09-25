@@ -63,11 +63,15 @@ Files are watched. Editing a file you are reading redraws it where you left off;
 one redraws the listing you are looking at. Nothing is polled: the notice travels down the same
 socket Vite already keeps open for hot reloading.
 
+A markdown file opens as a document — tables laid out, the images beside it drawn, links into the
+tree still working — and a button in the header turns it back into source, where its change marks
+are. That choice holds as you move from file to file.
+
 A file holding a null byte is dumped as hex and characters, the first 64 KB of it. A PDF is shown
-where it stands, and a large one waits for a tap before it begins arriving. An image is shown
-rather than refused: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO and SVG. One only a few
-pixels across is enlarged by a whole number, so pixel art keeps its pixels square, and an SVG is
-drawn above its own source, which keeps its diff marks.
+where it stands, and a large one waits for a tap before it begins arriving. An image is shown rather
+than refused: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO and SVG. One only a few pixels across is enlarged
+by a whole number, so pixel art keeps its pixels square, and an SVG is drawn above its own source,
+which keeps its diff marks. Anything else over a megabyte is reported rather than rendered.
 
 Where a directory belongs to a git repository, a line under the breadcrumb names the branch, the
 head, how far it has drifted from its upstream, and how many files are changed; entries carry their

@@ -1,5 +1,6 @@
 import highlight from "./highlight"
 import { html } from "./lang"
+import languageFor from "./language"
 import showDiff from "./diff_panel"
 
 function gutterMarkup(count, marks) {
@@ -37,6 +38,7 @@ function gutterMarkup(count, marks) {
 function renderCode(path, source, marks) {
   const view = document.createElement("div"),
     name = path.split("/").pop(),
+    language = languageFor(name),
     body = source.replace(/\n$/u, ""),
     lines = body.split("\n").length
 
@@ -49,7 +51,7 @@ function renderCode(path, source, marks) {
   const gutter = view.querySelector(".gutter")
 
   gutter.innerHTML = gutterMarkup(lines, marks)
-  view.querySelector("code").innerHTML = highlight(name, body)
+  view.querySelector("code").innerHTML = highlight(language, body)
 
   gutter.addEventListener("click", function (event) {
     const line = event.target.closest("[data-mark]")

@@ -3,6 +3,7 @@ import fetchEntry from "./api"
 import renderCode from "./code"
 import renderHex from "./hex"
 import renderImage from "./image"
+import renderMarkdown from "./markdown"
 import renderPdf from "./pdf"
 import renderSidebar from "./sidebar"
 import renderTree from "./tree"
@@ -12,12 +13,15 @@ const REFRESH_DELAY = 60,
   wide = matchMedia("(min-width: 900px)"),
   rootName = document.querySelector('meta[name="viewer-root"]').content,
   breadcrumb = document.getElementById("breadcrumb"),
+  mode = document.getElementById("mode"),
   repoLine = document.getElementById("repo"),
   sidebar = document.getElementById("sidebar"),
   view = document.getElementById("view")
 
 let path = "",
-  refreshing = 0
+  refreshing = 0,
+  sourceMode = false,
+  showing = null
 
 function pathFromLocation() {
   return location.hash
@@ -85,6 +89,12 @@ function renderNotice(text) {
   return notice
 }
 
+// Only a document has two worth reading, and the choice holds while you move between them.
+function renderMode(entry) {
+  mode.hidden = !entry.markdown
+  mode.textContent = sourceMode ? "Preview" : "Source"
+}
+
 function renderEntry(entry) {
   if (entry.dir) {
     return [renderTree(path, entry.entries)]
@@ -103,7 +113,12 @@ function renderEntry(entry) {
   }
 
   if (entry.source != null) {
-    parts.push(renderCode(path, entry.source, entry.marks ?? []))
+    const reading =
+      entry.markdown && !sourceMode
+        ? renderMarkdown(path, entry.source)
+        : renderCode(path, entry.source, entry.marks ?? [])
+
+    parts.push(reading)
   } else if (entry.reason) {
     parts.push(renderNotice(entry.reason))
   }
@@ -120,13 +135,13 @@ function settleScroll(resting, keepScroll) {
   sidebar.querySelector(".selected")?.scrollIntoView({ block: "nearest" })
 }
 
-async function render(keepScroll) {
-  const resting = { page: window.scrollY, aside: sidebar.scrollTop, main: view.scrollTop },
-    [entry, tree] = await Promise.all([
-      fetchEntry(path),
-      wide.matches ? fetchEntry("", true) : null
-    ])
+function places() {
+  return { page: window.scrollY, aside: sidebar.scrollTop, main: view.scrollTop }
+}
 
+function paint(entry, resting, keepScroll) {
+  // The button takes width from the trail, so it appears before the trail scrolls to its tail.
+  renderMode(entry)
   renderBreadcrumb()
   renderRepo(entry)
   view.replaceChildren(...renderEntry(entry))
@@ -136,18 +151,30 @@ async function render(keepScroll) {
   // Bands are placed by line against the whole scroll, so a picture above an SVG's source
   // would shift every one of them.
   showRuler(entry.marks ?? [], lines, lines && !entry.image ? scroller() : null)
+  settleScroll(resting, keepScroll)
+}
+
+async function render(keepScroll) {
+  const resting = places(),
+    [entry, tree] = await Promise.all([
+      fetchEntry(path),
+      wide.matches ? fetchEntry("", true) : null
+    ])
+
+  showing = entry
 
   if (tree) {
     sidebar.replaceChildren(renderSidebar(tree.entries, path))
   }
 
-  settleScroll(resting, keepScroll)
+  paint(entry, resting, keepScroll)
 }
 
 function show(keepScroll) {
   render(keepScroll).catch(function (error) {
     renderBreadcrumb()
     repoLine.hidden = true
+    mode.hidden = true
     view.replaceChildren(renderNotice(String(error.message)))
     showRuler([], 0, null)
   })
@@ -168,6 +195,14 @@ function affectsView(changed) {
 }
 
 document.title = `${rootName} · Source Viewer`
+// Both views come from the source already fetched, so turning between them asks for nothing
+// and keeps the place the reader had.
+mode.addEventListener("click", function () {
+  const resting = places()
+
+  sourceMode = !sourceMode
+  paint(showing, resting, true)
+})
 addEventListener("hashchange", onLocationChange)
 wide.addEventListener("change", () => show(true))
 onLocationChange()
