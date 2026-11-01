@@ -1,6 +1,7 @@
 import { escapeMarkup, hashFor, html, parentOf } from "./lang"
 import acceptDrops from "./drop"
 import fetchEntry from "./api"
+import offerDrags from "./drag_out"
 import renderCode from "./code"
 import renderHex from "./hex"
 import renderImage from "./image"
@@ -12,7 +13,8 @@ import showRuler from "./ruler"
 
 const REFRESH_DELAY = 60,
   wide = matchMedia("(min-width: 900px)"),
-  rootName = document.querySelector('meta[name="viewer-root"]').content,
+  rootPath = document.querySelector('meta[name="viewer-root"]').content,
+  rootName = rootPath.split("/").pop(),
   breadcrumb = document.getElementById("breadcrumb"),
   mode = document.getElementById("mode"),
   repoLine = document.getElementById("repo"),
@@ -207,6 +209,7 @@ mode.addEventListener("click", function () {
 addEventListener("hashchange", onLocationChange)
 wide.addEventListener("change", () => show(true))
 acceptDrops(folderShown, rootName)
+offerDrags(rootPath)
 onLocationChange()
 
 // A single save reaches the watcher as several events, so the last one wins.

@@ -4,8 +4,8 @@
 
 A dev-only reader for the directory above this one — or whatever `VIEWER_ROOT` names — served by
 Vite and reached through a proxy's authenticated port URL. Files dropped on it are written into the
-tree, so it carries files in as well as showing them. It has no production mode and never will:
-`vite build` would produce a client with no server to answer it.
+tree, and files dragged out of it are handed over, so it doubles as a plain file carrier. It has no
+production mode and never will: `vite build` would produce a client with no server to answer it.
 
 `VIEWER_PORT` moves it off 5478, so two can run at once over different trees. They share Vite's
 dependency cache without trouble; that was checked with both serving, rather than guarded against
@@ -15,9 +15,9 @@ with a cache each.
 
 `tools/viewer_api_plugin.js` is the whole server. `GET /__viewer?path=` answers with either a
 directory's entries or a file's text, and the path is resolved against the root and refused if it
-leaves it; `/__viewer/raw` beside it streams an image's bytes. A `PUT` to `/__viewer?path=` writes
-a file. Vite's own file server cannot stand in for the reads: it transforms what it serves and has
-no listing.
+leaves it; `/__viewer/raw` beside it streams an image's bytes, and `/__viewer/download` any file's,
+or a folder's as a zip. A `PUT` to `/__viewer?path=` writes a file. Vite's own file server cannot
+stand in for the reads: it transforms what it serves and has no listing.
 
 Freshness rides Vite's HMR socket as a custom event, because that socket is already open. A second
 channel — SSE, polling, a socket of our own — would buy nothing. The socket needs no configuring:
@@ -59,7 +59,15 @@ a hundred megabytes must arrive whole before its first page. The address carries
 modification time, which is what makes a changed image redraw rather than come back from the
 browser's memory. An image embedded in a document has no such address to be given, so the
 responses carry `Last-Modified` too: with a validator to revalidate against, `no-cache` is enough
-to keep a redrawn picture current.
+to keep a redrawn picture current. They name their file in `Content-Disposition`, so a picture
+dragged out of the page, or a PDF saved from its viewer, arrives under its own name rather than the
+address's.
+
+`/__viewer/download` is the general file server `/__viewer/raw` refuses to be, and is safe to have
+only because it answers as an attachment: nothing at that address is ever drawn on the viewer's
+origin. A folder is zipped by the system's `zip` as it streams, leaving out `.git` and
+`node_modules` as the tree does and following symlinks as reading does, so a folder linked in from
+another project arrives with its files.
 
 An SVG is both picture and source, and is marked `vector`: it has no pixels to count, and a browser
 reports one drawn from a viewBox alone as 150 × 150. The ruler is withheld from it, because its
@@ -109,7 +117,7 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is eighteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is nineteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatCount`, `formatSize`,
@@ -137,6 +145,10 @@ empty folder carries no files, so it does not arrive. A drag begun on the page i
 drop, because Chrome makes a dragged image carry itself as a file. Whether the proxy caps the size
 of a request has not been measured through it; locally a gigabyte goes up in seconds without the
 server's memory moving, because the body is streamed to disk.
+
+A dragged entry carries its download address as `DownloadURL`, which Chromium alone turns into the
+file where it is dropped, and its path in the workspace as text, which is what other browsers get
+and what a terminal wants. That is why the root's meta tag holds the whole path rather than its name.
 
 ## Deliberately absent
 

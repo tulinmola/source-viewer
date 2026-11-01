@@ -22,7 +22,7 @@ function directoryMarkup(path, entry, selected, children) {
 
   return html`
     <li>
-      <button class="dir" data-dir="${escapeMarkup(path)}" aria-expanded="${open}">
+      <button class="dir" data-dir="${escapeMarkup(path)}" aria-expanded="${open}" draggable="true">
         <span class="chevron">${open ? "▾" : "▸"}</span>
         <span class="name">${escapeMarkup(entry.name)}</span>
         ${markMarkup(entry)}

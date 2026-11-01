@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { pipeline } from "node:stream/promises"
 import readDiff from "./git_diff.js"
 import readRepo from "./git_status.js"
+import { spawn } from "node:child_process"
 
 const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   ROOT = resolve(process.env.VIEWER_ROOT ?? DEFAULT_ROOT),
@@ -305,16 +306,11 @@ function rangeOf(header, size) {
   return { start, end }
 }
 
-async function sendRaw(req, res, path) {
-  const target = insideRoot(path),
-    type = target && rawTypeOf(target),
-    info = type && (await stat(target).catch(() => null))
+function disposition(kind, name) {
+  return `${kind}; filename*=UTF-8''${encodeURIComponent(name)}`
+}
 
-  if (!info) {
-    json(res, 404, { error: "no such file" })
-    return
-  }
-
+function sendBytes(req, res, target, info, type) {
   const range = rangeOf(req.headers.range, info.size)
 
   // A range that starts past the end asks for nothing, and answering it with the whole file
@@ -335,7 +331,7 @@ async function sendRaw(req, res, path) {
   // embedded in a document has no modification time in its address to fall back on.
   res.setHeader("Last-Modified", info.mtime.toUTCString())
   res.setHeader("X-Content-Type-Options", "nosniff")
-  // An SVG opened at this address on its own would run its scripts in the viewer's origin,
+  // An SVG opened at /raw on its own would run its scripts in the viewer's origin,
   // and from there could read every file this server can.
   res.setHeader("Content-Security-Policy", "sandbox")
 
@@ -349,6 +345,57 @@ async function sendRaw(req, res, path) {
 
   stream.on("error", () => res.destroy())
   stream.pipe(res)
+}
+
+async function sendRaw(req, res, path) {
+  const target = insideRoot(path),
+    type = target && rawTypeOf(target),
+    info = type && (await stat(target).catch(() => null))
+
+  if (!info) {
+    json(res, 404, { error: "no such file" })
+    return
+  }
+
+  // A picture dragged out of the page, or a PDF saved from its viewer, takes its name from
+  // here rather than from this address.
+  res.setHeader("Content-Disposition", disposition("inline", basename(target)))
+  sendBytes(req, res, target, info, type)
+}
+
+// The archive leaves out .git and node_modules as the tree does, and follows symlinks as
+// reading does, so a folder linked in from another project arrives with its files.
+function sendZip(res, target) {
+  const excluded = [...HIDDEN].flatMap(name => [name, `${name}/*`, `*/${name}`, `*/${name}/*`]),
+    zip = spawn("zip", ["-qr", "-", ".", "-x", ...excluded], {
+      cwd: target,
+      stdio: ["ignore", "pipe", "ignore"]
+    })
+
+  res.setHeader("Content-Type", "application/zip")
+  res.setHeader("Content-Disposition", disposition("attachment", `${basename(target)}.zip`))
+  // A download abandoned midway stops reading, and zip would wait on a full pipe for good.
+  res.on("close", () => zip.kill())
+  zip.on("error", () => res.destroy())
+  zip.stdout.pipe(res)
+}
+
+async function sendDownload(req, res, path) {
+  const target = insideRoot(path),
+    info = target && (await stat(target).catch(() => null))
+
+  if (!info) {
+    json(res, 404, { error: "no such path" })
+    return
+  }
+
+  if (info.isDirectory()) {
+    sendZip(res, target)
+    return
+  }
+
+  res.setHeader("Content-Disposition", disposition("attachment", basename(target)))
+  sendBytes(req, res, target, info, "application/octet-stream")
 }
 
 function writable(target) {
@@ -416,8 +463,7 @@ function viewerApiPlugin() {
     name: "viewer-api",
 
     transformIndexHtml() {
-      const name = basename(ROOT)
-      return [{ tag: "meta", attrs: { name: "viewer-root", content: name }, injectTo: "head" }]
+      return [{ tag: "meta", attrs: { name: "viewer-root", content: ROOT }, injectTo: "head" }]
     },
 
     configureServer(server) {
@@ -441,6 +487,11 @@ function viewerApiPlugin() {
 
         if (url.pathname == "/raw") {
           sendRaw(req, res, path).catch(error => json(res, 500, { error: String(error) }))
+          return
+        }
+
+        if (url.pathname == "/download") {
+          sendDownload(req, res, path).catch(error => json(res, 500, { error: String(error) }))
           return
         }
 

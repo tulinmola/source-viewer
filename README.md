@@ -2,7 +2,8 @@
 
 A browser for the projects sitting beside this one, served by Vite's dev server and reached
 through the workspace's own authenticated URL — so the phone in your pocket can read the code on
-your desk. Files can also be dropped into it, which writes them into the tree.
+your desk. Files can be dropped into it and dragged out of it, which makes it a plain file carrier
+as well.
 
 ## What it serves, and to whom
 
@@ -98,7 +99,7 @@ right, each scrolling on its own under a header that no longer moves. Folders op
 tree without navigating; only a file changes the address. The phone keeps its drill-down — the tree
 is not built at all on a narrow screen.
 
-## Moving files in
+## Moving files in and out
 
 Drop files or whole folders on the page to upload them. They go into the folder under the pointer,
 which lights up, or else the folder you are in; a banner names the destination before you let go.
@@ -107,6 +108,11 @@ exists, more than 50 files or 100 MB in one drop, or anything left out is asked 
 the choice to replace what is there, skip it, or cancel. Nothing is ever written inside `.git` or
 `node_modules`, nor anywhere a symlink would carry it outside the tree. An empty folder does not
 arrive, since it carries no files.
+
+Drag a file or a folder out of the tree to take it with you. In Chrome and Edge it lands as the file
+itself, a folder as a zip without its `.git` or `node_modules`, made by the workspace's own `zip`,
+which must be installed. Every other browser drops its path in the workspace instead, which is what
+a terminal there wants.
 
 ## Development
 
