@@ -88,6 +88,12 @@ header {
     background: var(--panel);
   }
 
+  & .lit {
+    outline: 1px solid var(--link);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--link) 20%, transparent);
+  }
+
   & .icon {
     flex: none;
     font-size: 0.9em;
@@ -275,6 +281,12 @@ header {
     background: color-mix(in srgb, var(--link) 20%, transparent);
   }
 
+  & .lit {
+    outline: 1px solid var(--link);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--link) 20%, transparent);
+  }
+
   & .chevron {
     flex: none;
     width: 1em;
@@ -311,7 +323,7 @@ header {
 
 /* A modal dialog does not stop the page behind it from scrolling, which on a touch
    screen turns a tap outside the sheet into a drag of the page. */
-html:has(#diff[open]) {
+html:has(dialog[open]) {
   overflow: hidden;
 }
 
@@ -641,6 +653,70 @@ html:has(#diff[open]) {
     font-size: 0.8rem;
     cursor: pointer;
   }
+}
+
+#question {
+  width: min(34rem, calc(100% - 2rem));
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+
+  &::backdrop {
+    background: #000a;
+  }
+
+  & p {
+    margin: 0 0 0.8em;
+    overflow-wrap: anywhere;
+  }
+
+  & footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 1.2rem;
+  }
+
+  & button {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.35rem 0.8rem;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+#drop,
+#transfer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 2;
+  max-width: calc(100% - 2rem);
+  transform: translateX(-50%);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.78rem;
+}
+
+/* Under the pointer for the whole drag, it must not become what the files are dropped on. */
+#drop {
+  pointer-events: none;
+  color: var(--link);
+}
+
+#transfer {
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 @media (min-width: 900px) {

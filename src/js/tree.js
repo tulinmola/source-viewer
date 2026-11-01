@@ -4,11 +4,13 @@ import markMarkup from "./mark"
 function entryMarkup(path, entry) {
   const target = path ? `${path}/${entry.name}` : entry.name,
     icon = entry.dir ? "📁" : "📄",
-    size = entry.dir ? "" : formatSize(entry.size)
+    size = entry.dir ? "" : formatSize(entry.size),
+    kind = entry.dir ? "dir" : "file",
+    attribute = entry.dir ? "data-dir" : "data-file"
 
   return html`
     <li>
-      <a class="${entry.dir ? "dir" : "file"}" href="${hashFor(target)}">
+      <a class="${kind}" href="${hashFor(target)}" ${attribute}="${escapeMarkup(target)}">
         <span class="icon">${icon}</span>
         <span class="name">${escapeMarkup(entry.name)}</span>
         ${markMarkup(entry)}

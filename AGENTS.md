@@ -3,7 +3,8 @@
 ## What this is
 
 A dev-only reader for the directory above this one — or whatever `VIEWER_ROOT` names — served by
-Vite and reached through a proxy's authenticated port URL. It has no production mode and never will:
+Vite and reached through a proxy's authenticated port URL. Files dropped on it are written into the
+tree, so it carries files in as well as showing them. It has no production mode and never will:
 `vite build` would produce a client with no server to answer it.
 
 `VIEWER_PORT` moves it off 5478, so two can run at once over different trees. They share Vite's
@@ -14,8 +15,9 @@ with a cache each.
 
 `tools/viewer_api_plugin.js` is the whole server. `GET /__viewer?path=` answers with either a
 directory's entries or a file's text, and the path is resolved against the root and refused if it
-leaves it; `/__viewer/raw` beside it streams an image's bytes. Vite's own file server cannot stand
-in for either: it transforms what it serves and has no listing.
+leaves it; `/__viewer/raw` beside it streams an image's bytes. A `PUT` to `/__viewer?path=` writes
+a file. Vite's own file server cannot stand in for the reads: it transforms what it serves and has
+no listing.
 
 Freshness rides Vite's HMR socket as a custom event, because that socket is already open. A second
 channel — SSE, polling, a socket of our own — would buy nothing. The socket needs no configuring:
@@ -107,17 +109,39 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is fifteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is eighteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
-`lang/` holds the small helpers several modules share — `escapeMarkup`, `formatSize`, `hashFor`,
-`html` and `rawUrl`. One export a file means one unit of behaviour; a six-line helper is not one, and a folder
-index is where such helpers belong rather than in a file each.
+`lang/` holds the small helpers several modules share — `escapeMarkup`, `formatCount`, `formatSize`,
+`hashFor`, `html`, `parentOf` and `rawUrl`. One export a file means one unit of behaviour; a
+six-line helper is not one, and a folder index is where such helpers belong rather than in a file
+each.
+
+A dropped file is written by `PUT /__viewer?path=` to a name beside its place and then moved over
+it, so an upload cut off midway neither leaves half a file nor destroys the one it was replacing.
+A name already taken answers 409 unless `replace` is given, and the page asks before giving it.
+Two things are refused outright: anything inside `.git` or `node_modules`, and anything whose nearest
+existing folder lies outside the root once its symlinks are followed — the trees hold symlinks
+between projects, so following one is not itself refused. `.git` is not caution for its own sake:
+its config can name a program for git to run, and this server runs git on every request. Writing
+answers `PUT` alone because a page elsewhere can `POST` a form here unasked, while a `PUT` must
+first pass Vite's CORS check, which runs ahead of our middleware and admits no origin beyond
+localhost.
+
+`drop.js` walks a dropped folder through `webkitGetAsEntry`, whose reader hands entries over in
+batches until an empty one, and learns which names would clash from `?tree=1` on the folder dropped
+into. One question then covers everything worth asking: clashes, a drop of more than 50 files or
+100 MB, and what was left out. A drop with none of those goes straight up. `upload.js` sends one file
+at a time through `XMLHttpRequest`, because `fetch` cannot report how much of a body has gone. An
+empty folder carries no files, so it does not arrive. A drag begun on the page is never taken for a
+drop, because Chrome makes a dragged image carry itself as a file. Whether the proxy caps the size
+of a request has not been measured through it; locally a gigabyte goes up in seconds without the
+server's memory moving, because the body is streamed to disk.
 
 ## Deliberately absent
 
-Search, blame, a diff view, editing, tabs, a production build, virtualised rendering, tests. Each was
-considered and left out; add one only when it is asked for.
+Search, blame, a diff view, editing in the page, tabs, a production build, virtualised rendering,
+tests. Each was considered and left out; add one only when it is asked for.
 
 ## Attribution
 

@@ -1,4 +1,5 @@
-import { escapeMarkup, hashFor, html } from "./lang"
+import { escapeMarkup, hashFor, html, parentOf } from "./lang"
+import acceptDrops from "./drop"
 import fetchEntry from "./api"
 import renderCode from "./code"
 import renderHex from "./hex"
@@ -186,12 +187,12 @@ function onLocationChange() {
 }
 
 function affectsView(changed) {
-  if (wide.matches || changed == path) {
-    return true
-  }
+  return wide.matches || changed == path || parentOf(changed) == path
+}
 
-  const cut = changed.lastIndexOf("/")
-  return (cut < 0 ? "" : changed.slice(0, cut)) == path
+// Files dropped on no folder in particular go to the one being read, or the one holding it.
+function folderShown() {
+  return showing && !showing.dir ? parentOf(path) : path
 }
 
 document.title = `${rootName} · Source Viewer`
@@ -205,6 +206,7 @@ mode.addEventListener("click", function () {
 })
 addEventListener("hashchange", onLocationChange)
 wide.addEventListener("change", () => show(true))
+acceptDrops(folderShown, rootName)
 onLocationChange()
 
 // A single save reaches the watcher as several events, so the last one wins.

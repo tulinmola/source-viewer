@@ -1,4 +1,4 @@
-import { hashFor, rawUrl } from "./lang"
+import { hashFor, parentOf, rawUrl } from "./lang"
 import MarkdownIt from "markdown-it"
 import highlight from "./highlight"
 
@@ -44,7 +44,7 @@ function plainPath(value) {
 
 function renderMarkdown(path, source) {
   const article = document.createElement("article"),
-    dir = path.split("/").slice(0, -1).join("/"),
+    dir = parentOf(path),
     // A template's contents belong to an inert document, so the images inside it do not start
     // arriving at the addresses they were written with before those are rewritten.
     parsed = document.createElement("template")

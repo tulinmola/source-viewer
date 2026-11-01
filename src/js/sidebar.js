@@ -8,7 +8,7 @@ function fileMarkup(path, entry, selected) {
 
   return html`
     <li>
-      <a class="file${current}" href="${hashFor(path)}">
+      <a class="file${current}" href="${hashFor(path)}" data-file="${escapeMarkup(path)}">
         <span class="chevron"></span>
         <span class="name">${escapeMarkup(entry.name)}</span>
         ${markMarkup(entry)}

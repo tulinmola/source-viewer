@@ -1,14 +1,15 @@
 # Source Viewer
 
-A read-only browser for the projects sitting beside this one, served by Vite's dev server and
-reached through the workspace's own authenticated URL — so the phone in your pocket can read the
-code on your desk.
+A browser for the projects sitting beside this one, served by Vite's dev server and reached
+through the workspace's own authenticated URL — so the phone in your pocket can read the code on
+your desk. Files can also be dropped into it, which writes them into the tree.
 
 ## What it serves, and to whom
 
 Every readable file in every directory beside this one, over plain HTTP, with no login of its own.
 It is written for a workspace whose ports already sit behind an authenticating proxy, and it borrows
-that proxy's authentication entirely.
+that proxy's authentication entirely. It writes as well as reads: whoever reaches the port can add
+files to the tree and replace them.
 
 `npm start` binds to localhost and nothing should be added to it. Vite's `--host` binds every
 interface, which on a shared network hands your source tree to everyone on it. The proxy does not
@@ -96,6 +97,16 @@ Past 900px the page becomes two panes: the whole tree of every project on the le
 right, each scrolling on its own under a header that no longer moves. Folders open and close in the
 tree without navigating; only a file changes the address. The phone keeps its drill-down — the tree
 is not built at all on a narrow screen.
+
+## Moving files in
+
+Drop files or whole folders on the page to upload them. They go into the folder under the pointer,
+which lights up, or else the folder you are in; a banner names the destination before you let go.
+Nothing is asked when every file is new, so a single file goes straight up. A name that already
+exists, more than 50 files or 100 MB in one drop, or anything left out is asked about first, with
+the choice to replace what is there, skip it, or cancel. Nothing is ever written inside `.git` or
+`node_modules`, nor anywhere a symlink would carry it outside the tree. An empty folder does not
+arrive, since it carries no files.
 
 ## Development
 

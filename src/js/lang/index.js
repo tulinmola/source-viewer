@@ -6,6 +6,10 @@ function escapeMarkup(text) {
   return text.replace(/[&<>"]/gu, character => ENTITIES[character])
 }
 
+function formatCount(count, noun) {
+  return `${count} ${noun}${count == 1 ? "" : "s"}`
+}
+
 function formatSize(bytes) {
   let size = bytes,
     unit = 0
@@ -23,9 +27,14 @@ function hashFor(path) {
   return `#${segments.map(encodeURIComponent).join("/")}`
 }
 
+function parentOf(path) {
+  const cut = path.lastIndexOf("/")
+  return cut < 0 ? "" : path.slice(0, cut)
+}
+
 function rawUrl(path) {
   const query = new URLSearchParams({ path })
   return `/__viewer/raw?${query}`
 }
 
-export { escapeMarkup, formatSize, hashFor, html, rawUrl }
+export { escapeMarkup, formatCount, formatSize, hashFor, html, parentOf, rawUrl }

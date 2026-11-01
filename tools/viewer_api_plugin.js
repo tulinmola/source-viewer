@@ -1,13 +1,15 @@
-import { basename, extname, relative, resolve, sep } from "node:path"
-import { open, readFile, readdir, stat } from "node:fs/promises"
+import { basename, dirname, extname, relative, resolve, sep } from "node:path"
+import { createReadStream, createWriteStream, realpathSync } from "node:fs"
+import { mkdir, open, readFile, readdir, realpath, rename, stat, unlink } from "node:fs/promises"
 import { Buffer } from "node:buffer"
-import { createReadStream } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { pipeline } from "node:stream/promises"
 import readDiff from "./git_diff.js"
 import readRepo from "./git_status.js"
 
 const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   ROOT = resolve(process.env.VIEWER_ROOT ?? DEFAULT_ROOT),
+  REAL_ROOT = realpathSync(ROOT),
   ENDPOINT = "/__viewer",
   HIDDEN = new Set(["node_modules", ".git"]),
   MAX_BYTES = 1024 * 1024,
@@ -349,6 +351,58 @@ async function sendRaw(req, res, path) {
   stream.pipe(res)
 }
 
+function writable(target) {
+  const names = relative(ROOT, target).split(sep)
+  return !names.some(name => HIDDEN.has(name))
+}
+
+async function realFolderOf(target) {
+  const folder = dirname(target),
+    real = await realpath(folder).catch(() => null)
+
+  return real ?? realFolderOf(folder)
+}
+
+// A symlink inside the tree may point out of it, so where a write lands is judged by the real
+// path of the nearest folder that already exists rather than by the path as written.
+async function landsInsideRoot(target) {
+  const real = await realFolderOf(target)
+  return real == REAL_ROOT || real.startsWith(REAL_ROOT + sep)
+}
+
+async function receiveFile(req, res, path, replace) {
+  const target = insideRoot(path)
+
+  if (!target || !writable(target) || !(await landsInsideRoot(target))) {
+    json(res, 403, { error: "not writable from the viewer" })
+    return
+  }
+
+  if (!replace && (await stat(target).catch(() => null))) {
+    json(res, 409, { error: "already exists" })
+    return
+  }
+
+  // Written beside its place and moved there whole, so an upload cut off midway neither
+  // leaves half a file nor destroys the one it was replacing.
+  const folder = dirname(target),
+    partial = resolve(folder, `.${basename(target)}.part`)
+
+  await mkdir(folder, { recursive: true })
+
+  const written = createWriteStream(partial)
+
+  try {
+    await pipeline(req, written)
+    await rename(partial, target)
+  } catch (error) {
+    await unlink(partial).catch(() => null)
+    throw error
+  }
+
+  json(res, 201, { path })
+}
+
 function announce(server, changed) {
   const path = relative(ROOT, changed)
 
@@ -373,7 +427,17 @@ function viewerApiPlugin() {
       server.middlewares.use(ENDPOINT, function (req, res) {
         const url = new URL(req.url, "http://viewer"),
           path = url.searchParams.get("path") ?? "",
-          recursive = url.searchParams.has("tree")
+          recursive = url.searchParams.has("tree"),
+          replace = url.searchParams.has("replace")
+
+        // Writing answers PUT alone. A page elsewhere can POST a form here unasked, but a PUT
+        // must first pass Vite's CORS check, which admits no origin beyond localhost.
+        if (req.method == "PUT") {
+          receiveFile(req, res, path, replace).catch(error =>
+            json(res, 500, { error: String(error) })
+          )
+          return
+        }
 
         if (url.pathname == "/raw") {
           sendRaw(req, res, path).catch(error => json(res, 500, { error: String(error) }))
