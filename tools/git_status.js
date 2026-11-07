@@ -1,43 +1,26 @@
-import { relative, resolve, sep } from "node:path"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { stat } from "node:fs/promises"
 
 const run = promisify(execFile),
+  // --no-optional-locks keeps git from rewriting the index as it looks, which would wake the
+  // watcher on the git folder and have the repository read again for nothing.
   // -uall because git otherwise collapses a wholly untracked directory into a single
   // entry, leaving every file inside it unmarked.
-  ARGUMENTS = ["status", "--porcelain=v2", "--branch", "--no-renames", "-uall", "-z"],
+  ARGUMENTS = [
+    "--no-optional-locks",
+    "status",
+    "--porcelain=v2",
+    "--branch",
+    "--no-renames",
+    "-uall",
+    "-z"
+  ],
   MAX_OUTPUT = 8 * 1024 * 1024,
   SHA_LENGTH = 7,
   ORDINARY_FIELDS = 8,
   UNMERGED_FIELDS = 10,
   HEADER = /^# (?<key>\S+) (?<value>.*)$/u,
   DIVERGENCE = /^\+(?<ahead>\d+) -(?<behind>\d+)$/u
-
-function ancestors(root, target) {
-  const parts = relative(root, target).split(sep).filter(Boolean),
-    dirs = []
-
-  for (let depth = parts.length; depth >= 0; depth--) {
-    dirs.push(resolve(root, ...parts.slice(0, depth)))
-  }
-
-  return dirs
-}
-
-async function findRoot(root, target) {
-  const dirs = ancestors(root, target),
-    marks = await Promise.all(
-      dirs.map(dir =>
-        stat(resolve(dir, ".git")).then(
-          () => dir,
-          () => null
-        )
-      )
-    )
-
-  return marks.find(Boolean) ?? null
-}
 
 function readHeader(repo, line) {
   const { key, value } = line.match(HEADER).groups
@@ -86,20 +69,14 @@ function parse(output) {
   return repo
 }
 
-async function readRepo(root, target) {
-  const found = await findRoot(root, target)
-
-  if (!found) {
-    return null
-  }
-
+async function readStatus(repoRoot) {
   // A stale worktree pointer leaves a .git that git itself refuses; browsing must not
   // stop because one repository cannot be read.
-  const result = await run("git", ARGUMENTS, { cwd: found, maxBuffer: MAX_OUTPUT }).catch(
+  const result = await run("git", ARGUMENTS, { cwd: repoRoot, maxBuffer: MAX_OUTPUT }).catch(
     () => null
   )
 
-  return result && { root: found, ...parse(result.stdout) }
+  return result && { root: repoRoot, ...parse(result.stdout) }
 }
 
-export default readRepo
+export default readStatus

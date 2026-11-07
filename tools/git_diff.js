@@ -19,7 +19,8 @@ function kindOf(removed, added) {
 }
 
 async function readDiff(repo, path) {
-  const result = await run("git", ["diff", "HEAD", "-U0", "--", path], {
+  // Without --no-optional-locks a diff may rewrite the index, waking the git folder's watcher.
+  const result = await run("git", ["--no-optional-locks", "diff", "HEAD", "-U0", "--", path], {
     cwd: repo,
     maxBuffer: MAX_OUTPUT
   }).catch(() => null)

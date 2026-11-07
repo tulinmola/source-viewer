@@ -85,19 +85,19 @@ A changed file carries its changes in the gutter: a green bar beside added lines
 changed ones, a red flag where lines were removed. Tapping any of them shows that hunk as a real
 diff. An untracked file has none, because git has nothing to compare it against.
 
-The repository is read afresh on every request, so it follows a file being edited. It cannot follow a
-commit: the watcher is blind to `.git` and a commit touches no watched file. Returning to the tab
-asks again, which is when it matters from a phone.
+The repository follows a file being edited, and a commit, a checkout or a push as well, because each
+repository's git folder is watched along with its files. Returning to the tab asks again, which
+catches up a phone that slept through the news.
 
 A file long enough to scroll gets an overview ruler down the right edge: a band per change in its
 place in the whole file, and a slider showing the part you are reading. Press or drag it to travel.
 
 ## On a desktop
 
-Past 900px the page becomes two panes: the whole tree of every project on the left, the file on the
-right, each scrolling on its own under a header that no longer moves. Folders open and close in the
-tree without navigating; only a file changes the address. The phone keeps its drill-down — the tree
-is not built at all on a narrow screen.
+Past 900px the page becomes two panes: the tree of every project on the left, each folder read as
+you open it, the file on the right, each scrolling on its own under a header that no longer moves.
+Folders open and close in the tree without navigating; only a file changes the address. The phone
+keeps its drill-down — the tree is not built at all on a narrow screen.
 
 ## Moving files in and out
 

@@ -21,24 +21,38 @@ stand in for the reads: it transforms what it serves and has no listing.
 
 Freshness rides Vite's HMR socket as a custom event, because that socket is already open. A second
 channel — SSE, polling, a socket of our own — would buy nothing. The socket needs no configuring:
-Vite's client infers it from the page's own origin, which is right both on localhost and behind
-the proxy. An `hmr` block naming `wss` and port 443 was tried and only broke localhost.
+Vite's client infers it from the page's own origin, which is right both on localhost and behind the
+proxy. An `hmr` block naming `wss` and port 443 was tried and only broke localhost.
+`tools/change_feed.js` gathers events for 100ms and sends one message naming the folders touched and
+the repositories whose status changed; the page merges what arrives within 60ms, then asks again
+only for what that touches.
 
 The proxy's host is not in the config. Vite learns it from `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`
 in the environment, because the host is the workspace's and not the project's. The config once
 derived it from a variable the proxy sets, and the server then refused its own address whenever
 it was started from a shell without that variable — so do not add it back.
 
-The watcher is simply pointed at the projects root. Vite's default ignores are globs matched against
-absolute paths rather than anchored to this project, so every sibling's `node_modules` and `.git` is
-already excluded. An ignore list of our own was measured to change nothing — the watch count was
-identical with and without it — so do not add one back.
+The tree is watched by `tools/folder_watcher.js`, not by Vite's watcher, which keeps a watch and a
+record for every file: 95,000 watches and some 850 MB over the 104,000 entries of `~/projects`.
+Linux reports a change to a file to the watch on the folder holding it, so a watch on each folder
+sees the same events with 9,700 watches and about 14 MB. Nothing is left out beyond `node_modules`
+and `.git`, so gitignored build output stays in the tree and is watched; skipping it was proposed to
+save memory and refused, because those files must be visible, and with a watch a folder it saves
+nothing worth having. A new folder is watched before it is listed, so a folder made inside it
+meanwhile is caught by one or the other. Symlinks are not followed, as the tree does not follow
+them.
 
-`tools/git_status.js` walks up from the browsed path to the nearest `.git` — which may be a file, as
-a worktree's is — and reads one `git status --porcelain=v2 --branch --no-renames -uall -z`. `-uall`
-is not optional: without it git collapses a wholly untracked directory into a single entry and every
-file inside it goes unmarked. The call is ~20ms and runs per request rather than being cached, which
-is what keeps it honest.
+`tools/repo_cache.js` walks up from the browsed path to the nearest `.git` — which may be a file, as
+a worktree's is — and `tools/git_status.js` reads one `git status --porcelain=v2 --branch
+--no-renames -uall -z` there. `-uall` is not optional: without it git collapses a wholly untracked
+directory into a single entry and every file inside it goes unmarked. The call is ~20ms, and the
+root of `~/projects` lists twenty-three repositories, so a status is kept per repository until the
+watcher reports a change in its tree or in its git folders: its own, the one it shares if it is a
+worktree, and the refs beneath that. A commit, a checkout or a push is seen as it happens.
+`--no-optional-locks` keeps git from rewriting the index as it looks, which would wake that watcher
+for nothing. After a burst, each forgotten repository is read again and compared, and only one that
+now reads differently is announced: a build churning an ignored folder wakes the watcher thousands
+of times and changes nothing a page shows. With no page connected, nothing is read.
 
 `tools/git_diff.js` reads `git diff HEAD -U0` and turns each hunk into a mark. `HEAD` rather than the
 index, so staged and unstaged changes arrive together and agree with the count in the header. A count
@@ -96,19 +110,17 @@ characters. 64 KB rather than the megabyte a text file may have, because a megab
 five megabytes of text in the page. A PDF over 8 MB waits for a tap before it begins arriving, since
 opening a file should not start a hundred-megabyte download.
 
-Vite's watcher cannot see `.git`: its own default ignore covers it and settings merge by
-concatenation, so nothing we add can un-ignore it. The repository therefore refreshes when a file
-changes and when the tab becomes visible again, never on the commit itself. Watching `HEAD` and
-`index` would need a second watcher of our own.
-
 Past 900px the layout becomes a grid: header across the top, the tree on the left, the file on the
 right, each pane its own scroller. Below that width the page scrolls as one and the tree is never
-built — `matchMedia` decides, so a phone pays nothing for a sidebar it cannot see. `?tree=1` returns
-the whole root recursively. Measured over five projects of some 770 files, that is tens of
-kilobytes and under a tenth of a second — far cheaper than the machinery for loading a branch at a
-time would be. On a root five times the size it is about 210 KB and a fifth of a second,
-which still holds; measure again before assuming it does for anything much larger. Which folders
-are open is held in memory and seeded from the open file's ancestors, so it stays out of the URL.
+built — `matchMedia` decides, so a phone pays nothing for a sidebar it cannot see. The tree is asked
+for only as far as it is open: `?tree=1&open=` lists the root and, one level down, each folder
+named, with no stat per file, since the tree shows no sizes. Sending the whole root was right at 770
+files and wrong at 104,000: 6 MB and three to five seconds a request, made on every click, and
+gigabytes of heap when several overlapped. Now opening a folder asks once, a file is drawn without
+waiting for the tree, and a change asks again only when it touches a folder on screen or a
+repository whose marks are; `~/projects` with seven folders open answers in about 10ms. A closed
+folder forgets what it held, so opening it again shows what is there now. Which folders are open is
+held in memory and seeded from the open file's ancestors, so it stays out of the URL.
 
 `ruler.js` draws the overview: the marks it already has, placed by line against the file's length.
 It is the one module that must know which element scrolls — `#view` on a wide screen, the document on
@@ -121,30 +133,31 @@ The client is nineteen modules and a stylesheet. `location.hash` is the path, wh
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatCount`, `formatSize`,
-`hashFor`, `html`, `parentOf` and `rawUrl`. One export a file means one unit of behaviour; a
-six-line helper is not one, and a folder index is where such helpers belong rather than in a file
+`hashFor`, `html`, `parentOf`, `rawUrl` and `within`. One export a file means one unit of behaviour;
+a six-line helper is not one, and a folder index is where such helpers belong rather than in a file
 each.
 
 A dropped file is written by `PUT /__viewer?path=` to a name beside its place and then moved over
-it, so an upload cut off midway neither leaves half a file nor destroys the one it was replacing.
-A name already taken answers 409 unless `replace` is given, and the page asks before giving it.
-Two things are refused outright: anything inside `.git` or `node_modules`, and anything whose nearest
+it, so an upload cut off midway neither leaves half a file nor destroys the one it was replacing. A
+name already taken answers 409 unless `replace` is given, and the page asks before giving it. Two
+things are refused outright: anything inside `.git` or `node_modules`, and anything whose nearest
 existing folder lies outside the root once its symlinks are followed — the trees hold symlinks
 between projects, so following one is not itself refused. `.git` is not caution for its own sake:
-its config can name a program for git to run, and this server runs git on every request. Writing
-answers `PUT` alone because a page elsewhere can `POST` a form here unasked, while a `PUT` must
-first pass Vite's CORS check, which runs ahead of our middleware and admits no origin beyond
+its config can name a program for git to run, and this server runs git in every repository it shows.
+Writing answers `PUT` alone because a page elsewhere can `POST` a form here unasked, while a `PUT`
+must first pass Vite's CORS check, which runs ahead of our middleware and admits no origin beyond
 localhost.
 
 `drop.js` walks a dropped folder through `webkitGetAsEntry`, whose reader hands entries over in
 batches until an empty one, and learns which names would clash from `?tree=1` on the folder dropped
-into. One question then covers everything worth asking: clashes, a drop of more than 50 files or
-100 MB, and what was left out. A drop with none of those goes straight up. `upload.js` sends one file
-at a time through `XMLHttpRequest`, because `fetch` cannot report how much of a body has gone. An
-empty folder carries no files, so it does not arrive. A drag begun on the page is never taken for a
-drop, because Chrome makes a dragged image carry itself as a file. Whether the proxy caps the size
-of a request has not been measured through it; locally a gigabyte goes up in seconds without the
-server's memory moving, because the body is streamed to disk.
+into, each folder dropped named `deep` so that it alone is read all the way down. One question then
+covers everything worth asking: clashes, a drop of more than 50 files or 100 MB, and what was left
+out. A drop with none of those goes straight up. `upload.js` sends one file at a time through
+`XMLHttpRequest`, because `fetch` cannot report how much of a body has gone. An empty folder carries
+no files, so it does not arrive. A drag begun on the page is never taken for a drop, because Chrome
+makes a dragged image carry itself as a file. Whether the proxy caps the size of a request has not
+been measured through it; locally a gigabyte goes up in seconds without the server's memory moving,
+because the body is streamed to disk.
 
 A dragged entry carries its download address as `DownloadURL`, which Chromium alone turns into the
 file where it is dropped, and its path in the workspace as text, which is what other browsers get

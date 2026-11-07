@@ -1,4 +1,4 @@
-import { escapeMarkup, hashFor, html, parentOf } from "./lang"
+import { escapeMarkup, hashFor, html, parentOf, within } from "./lang"
 import acceptDrops from "./drop"
 import fetchEntry from "./api"
 import offerDrags from "./drag_out"
@@ -7,22 +7,23 @@ import renderHex from "./hex"
 import renderImage from "./image"
 import renderMarkdown from "./markdown"
 import renderPdf from "./pdf"
-import renderSidebar from "./sidebar"
 import renderTree from "./tree"
 import showRuler from "./ruler"
+import showSidebar from "./sidebar"
 
 const REFRESH_DELAY = 60,
+  UNCHANGED = { folders: [], repos: [] },
   wide = matchMedia("(min-width: 900px)"),
   rootPath = document.querySelector('meta[name="viewer-root"]').content,
   rootName = rootPath.split("/").pop(),
   breadcrumb = document.getElementById("breadcrumb"),
   mode = document.getElementById("mode"),
   repoLine = document.getElementById("repo"),
-  sidebar = document.getElementById("sidebar"),
   view = document.getElementById("view")
 
 let path = "",
   refreshing = 0,
+  pending = { folders: new Set(), repos: new Set() },
   sourceMode = false,
   showing = null
 
@@ -129,17 +130,13 @@ function renderEntry(entry) {
   return parts
 }
 
-// The tree is where the file was chosen, so its place is kept even on a navigation;
-// a file reached by link instead is scrolled to only if it is off screen.
 function settleScroll(resting, keepScroll) {
-  sidebar.scrollTop = resting.aside
   view.scrollTop = keepScroll ? resting.main : 0
   window.scrollTo(0, keepScroll ? resting.page : 0)
-  sidebar.querySelector(".selected")?.scrollIntoView({ block: "nearest" })
 }
 
 function places() {
-  return { page: window.scrollY, aside: sidebar.scrollTop, main: view.scrollTop }
+  return { page: window.scrollY, main: view.scrollTop }
 }
 
 function paint(entry, resting, keepScroll) {
@@ -157,23 +154,16 @@ function paint(entry, resting, keepScroll) {
   settleScroll(resting, keepScroll)
 }
 
+// The file is drawn as soon as it arrives; the tree beside it is asked for on its own.
 async function render(keepScroll) {
   const resting = places(),
-    [entry, tree] = await Promise.all([
-      fetchEntry(path),
-      wide.matches ? fetchEntry("", true) : null
-    ])
+    entry = await fetchEntry(path)
 
   showing = entry
-
-  if (tree) {
-    sidebar.replaceChildren(renderSidebar(tree.entries, path))
-  }
-
   paint(entry, resting, keepScroll)
 }
 
-function show(keepScroll) {
+function showEntry(keepScroll) {
   render(keepScroll).catch(function (error) {
     renderBreadcrumb()
     repoLine.hidden = true
@@ -183,13 +173,37 @@ function show(keepScroll) {
   })
 }
 
-function onLocationChange() {
-  path = pathFromLocation()
-  show(false)
+function showTree(change) {
+  if (wide.matches) {
+    showSidebar(path, change)
+  }
 }
 
-function affectsView(changed) {
-  return wide.matches || changed == path || parentOf(changed) == path
+function onLocationChange() {
+  path = pathFromLocation()
+  showEntry(false)
+  showTree(UNCHANGED)
+}
+
+// A folder's listing shows the marks of its repository, and the branch of each one inside it.
+function touchesEntry(change) {
+  return (
+    change.folders.includes(path) ||
+    change.folders.includes(parentOf(path)) ||
+    change.repos.some(repo => within(path, repo) || parentOf(repo) == path)
+  )
+}
+
+function refresh() {
+  const change = { folders: [...pending.folders], repos: [...pending.repos] }
+
+  pending = { folders: new Set(), repos: new Set() }
+
+  if (touchesEntry(change)) {
+    showEntry(true)
+  }
+
+  showTree(change)
 }
 
 // Files dropped on no folder in particular go to the one being read, or the one holding it.
@@ -207,23 +221,32 @@ mode.addEventListener("click", function () {
   paint(showing, resting, true)
 })
 addEventListener("hashchange", onLocationChange)
-wide.addEventListener("change", () => show(true))
+wide.addEventListener("change", function () {
+  showEntry(true)
+  showTree(null)
+})
 acceptDrops(folderShown, rootName)
 offerDrags(rootPath)
 onLocationChange()
 
-// A single save reaches the watcher as several events, so the last one wins.
+// The server gathers a burst into one message; those arriving close together here are merged
+// too, and only what they touch is asked for again.
 import.meta.hot.on("viewer:change", function (change) {
-  if (affectsView(change.path)) {
-    clearTimeout(refreshing)
-    refreshing = setTimeout(() => show(true), REFRESH_DELAY)
+  for (const folder of change.folders) {
+    pending.folders.add(folder)
   }
+  for (const repo of change.repos) {
+    pending.repos.add(repo)
+  }
+
+  clearTimeout(refreshing)
+  refreshing = setTimeout(refresh, REFRESH_DELAY)
 })
 
-// A commit or a checkout changes the repository without touching a watched file, so
-// returning to the tab is the moment to ask again.
+// A phone asleep misses what the socket said meanwhile, so returning to the tab asks again.
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState == "visible") {
-    show(true)
+    showEntry(true)
+    showTree(null)
   }
 })

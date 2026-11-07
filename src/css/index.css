@@ -312,6 +312,12 @@ header {
   & .dir .name {
     color: var(--link);
   }
+
+  & .loading {
+    padding-left: 1.5em;
+    line-height: 26px;
+    color: var(--dim);
+  }
 }
 
 .notice {

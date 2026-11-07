@@ -2,11 +2,13 @@ import { basename, dirname, extname, relative, resolve, sep } from "node:path"
 import { createReadStream, createWriteStream, realpathSync } from "node:fs"
 import { mkdir, open, readFile, readdir, realpath, rename, stat, unlink } from "node:fs/promises"
 import { Buffer } from "node:buffer"
+import createChangeFeed from "./change_feed.js"
+import createRepoCache from "./repo_cache.js"
 import { fileURLToPath } from "node:url"
 import { pipeline } from "node:stream/promises"
 import readDiff from "./git_diff.js"
-import readRepo from "./git_status.js"
 import { spawn } from "node:child_process"
+import watchTree from "./folder_watcher.js"
 
 const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   ROOT = resolve(process.env.VIEWER_ROOT ?? DEFAULT_ROOT),
@@ -29,7 +31,8 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
     ["pdf", PDF],
     ["svg", SVG],
     ["webp", "image/webp"]
-  ])
+  ]),
+  repos = createRepoCache(ROOT)
 
 function insideRoot(path) {
   const target = resolve(ROOT, path)
@@ -65,21 +68,28 @@ function compareEntries(one, other) {
   return one.name.localeCompare(other.name)
 }
 
-async function readDirectory(target) {
+async function readNames(target) {
   const listing = await readdir(target, { withFileTypes: true }),
     visible = listing.filter(entry => !HIDDEN.has(entry.name)),
-    entries = await Promise.all(
-      visible.map(async function (entry) {
-        if (entry.isDirectory()) {
-          return { name: entry.name, dir: true, size: 0 }
-        }
-
-        const info = await stat(resolve(target, entry.name))
-        return { name: entry.name, dir: false, size: info.size }
-      })
-    )
+    entries = visible.map(entry => ({ name: entry.name, dir: entry.isDirectory() }))
 
   return entries.sort(compareEntries)
+}
+
+// Sizes cost a stat a file, so only a folder's own listing has them; the tree shows none.
+async function readDirectory(target) {
+  const entries = await readNames(target)
+
+  return Promise.all(
+    entries.map(async function (entry) {
+      if (entry.dir) {
+        return { ...entry, size: 0 }
+      }
+
+      const info = await stat(resolve(target, entry.name))
+      return { ...entry, size: info.size }
+    })
+  )
 }
 
 async function readHead(target, length) {
@@ -150,20 +160,26 @@ function markChanges(repo, target, entries) {
   }
 }
 
+// Outside any repository, each folder that is one names its branch. The repositories found are
+// handed back, so a tree descending into one carries it down rather than finding it again.
 async function markChildRepos(target, entries) {
   const dirs = entries.filter(entry => entry.dir),
-    repos = await Promise.all(
+    found = await Promise.all(
       dirs.map(function (entry) {
         const child = resolve(target, entry.name)
-        return readRepo(ROOT, child).then(repo => (repo?.root == child ? repo : null))
+        return repos.read(child).then(repo => (repo?.root == child ? repo : null))
       })
-    )
+    ),
+    owned = new Map()
 
-  for (const [index, repo] of repos.entries()) {
+  for (const [index, repo] of found.entries()) {
     if (repo) {
       dirs[index].repo = { branch: repo.branch, dirty: repo.changes.size }
+      owned.set(dirs[index].name, repo)
     }
   }
+
+  return owned
 }
 
 function summary(repo) {
@@ -177,34 +193,51 @@ function summary(repo) {
   }
 }
 
-// A directory that holds a .git of its own opens a new repository; below that the
-// enclosing one is carried down, so git runs once per project rather than once per
-// directory.
-async function readTree(target, repo) {
-  const own = repo ?? (await readRepo(ROOT, target)),
-    entries = await readDirectory(target)
+// Only the folders a page has open are read, so what a tree costs follows what is on screen
+// rather than what is on disk: a build that adds fifty thousand files adds nothing to it.
+async function readBranch(target, repo, wanted) {
+  const entries = await readNames(target),
+    owned = repo ? null : await markChildRepos(target, entries)
 
-  if (own) {
-    markChanges(own, target, entries)
+  if (repo) {
+    markChanges(repo, target, entries)
   }
 
-  const dirs = entries.filter(entry => entry.dir),
-    branches = await Promise.all(dirs.map(entry => readTree(resolve(target, entry.name), own)))
+  const opened = entries.filter(entry => entry.dir && wanted(resolve(target, entry.name))),
+    branches = await Promise.all(
+      opened.map(function (entry) {
+        const child = resolve(target, entry.name)
+        return readBranch(child, repo ?? owned.get(entry.name), wanted)
+      })
+    )
 
   for (const [index, branch] of branches.entries()) {
-    dirs[index].entries = branch.entries
-
-    if (!own && branch.repo) {
-      dirs[index].repo = { branch: branch.repo.branch, dirty: branch.repo.changes.size }
-    }
+    opened[index].entries = branch
   }
 
-  return { entries, repo: own }
+  return entries
 }
 
-async function describeTree(path, target, repo) {
-  const branch = await readTree(target, repo)
-  return { path, dir: true, entries: branch.entries, ...(repo && { repo: summary(repo) }) }
+async function describeTree(path, target, repo, wanted) {
+  const entries = await readBranch(target, repo, wanted)
+  return { path, dir: true, entries, ...(repo && { repo: summary(repo) }) }
+}
+
+// An open folder is read one level down; a deep one, which is how a drop learns what its
+// folders would land on, is read all the way. A path leaving the root opens nothing.
+function wantedFrom(params) {
+  if (!params.has("tree")) {
+    return null
+  }
+
+  const opened = new Set(params.getAll("open").map(insideRoot).filter(Boolean)),
+    deep = params.getAll("deep").map(insideRoot).filter(Boolean)
+
+  return function (target) {
+    return (
+      opened.has(target) || deep.some(folder => target == folder || target.startsWith(folder + sep))
+    )
+  }
 }
 
 async function describeDirectory(path, target, repo) {
@@ -261,7 +294,7 @@ async function describeFile(path, target, info, repo) {
   }
 }
 
-async function describe(path, recursive) {
+async function describe(path, wanted) {
   const target = insideRoot(path)
 
   if (!target) {
@@ -274,10 +307,10 @@ async function describe(path, recursive) {
     return null
   }
 
-  const repo = await readRepo(ROOT, target)
+  const repo = await repos.read(target)
 
   if (info.isDirectory()) {
-    return recursive ? describeTree(path, target, repo) : describeDirectory(path, target, repo)
+    return wanted ? describeTree(path, target, repo, wanted) : describeDirectory(path, target, repo)
   }
 
   return describeFile(path, target, info, repo)
@@ -450,14 +483,6 @@ async function receiveFile(req, res, path, replace) {
   json(res, 201, { path })
 }
 
-function announce(server, changed) {
-  const path = relative(ROOT, changed)
-
-  if (!path.startsWith("..")) {
-    server.ws.send({ type: "custom", event: "viewer:change", data: { path } })
-  }
-}
-
 function viewerApiPlugin() {
   return {
     name: "viewer-api",
@@ -467,13 +492,19 @@ function viewerApiPlugin() {
     },
 
     configureServer(server) {
-      server.watcher.add(ROOT)
-      server.watcher.on("all", (_event, changed) => announce(server, changed))
+      const feed = createChangeFeed(server, ROOT, repos),
+        // Not Vite's own watcher: it keeps a watch and a record for every file, some 850 MB
+        // over a hundred thousand of them, where a watch a folder costs megabytes.
+        stopWatching = watchTree(ROOT, feed)
+
+      // Vite restarts the server within this process when a file the config imports changes,
+      // so a watcher left running would add a tree of watches for every edit to tools/.
+      server.httpServer.once("close", stopWatching)
 
       server.middlewares.use(ENDPOINT, function (req, res) {
         const url = new URL(req.url, "http://viewer"),
           path = url.searchParams.get("path") ?? "",
-          recursive = url.searchParams.has("tree"),
+          wanted = wantedFrom(url.searchParams),
           replace = url.searchParams.has("replace")
 
         // Writing answers PUT alone. A page elsewhere can POST a form here unasked, but a PUT
@@ -495,7 +526,7 @@ function viewerApiPlugin() {
           return
         }
 
-        describe(path, recursive)
+        describe(path, wanted)
           .then(entry =>
             entry ? json(res, 200, entry) : json(res, 404, { error: "no such path" })
           )

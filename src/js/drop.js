@@ -57,10 +57,16 @@ async function gather(entry, prefix, found) {
   await Promise.all(children.map(child => gather(child, name, found)))
 }
 
+// Beneath the folder dropped into, only the folders dropped are read, and no other could clash.
 function filesIn(prefix, entries) {
   return entries.flatMap(function (entry) {
     const name = joined(prefix, entry.name)
-    return entry.dir ? filesIn(name, entry.entries) : [name]
+
+    if (!entry.dir) {
+      return [name]
+    }
+
+    return entry.entries ? filesIn(name, entry.entries) : []
   })
 }
 
@@ -109,7 +115,8 @@ async function receive(folder, entries, place) {
   await Promise.all(entries.map(entry => gather(entry, "", found)))
   found.files.sort((one, other) => one.name.localeCompare(other.name))
 
-  const tree = await fetchEntry(folder, true),
+  const deep = entries.filter(entry => entry.isDirectory).map(entry => joined(folder, entry.name)),
+    tree = await fetchEntry(folder, { open: [], deep }),
     names = filesIn("", tree.entries),
     existing = new Set(names),
     clashing = found.files

@@ -37,4 +37,9 @@ function rawUrl(path) {
   return `/__viewer/raw?${query}`
 }
 
-export { escapeMarkup, formatCount, formatSize, hashFor, html, parentOf, rawUrl }
+// The root, named by the empty path, holds everything.
+function within(path, folder) {
+  return !folder || path == folder || path.startsWith(`${folder}/`)
+}
+
+export { escapeMarkup, formatCount, formatSize, hashFor, html, parentOf, rawUrl, within }
