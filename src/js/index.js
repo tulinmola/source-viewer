@@ -2,6 +2,7 @@ import { escapeMarkup, hashFor, html, parentOf, within } from "./lang"
 import acceptDrops from "./drop"
 import fetchEntry from "./api"
 import offerDrags from "./drag_out"
+import renderAudio from "./audio"
 import renderCode from "./code"
 import renderHex from "./hex"
 import renderImage from "./image"
@@ -99,6 +100,13 @@ function renderMode(entry) {
   mode.textContent = sourceMode ? "Preview" : "Source"
 }
 
+// The view is rebuilt on every change beside the file and every return to the tab, which would
+// stop and rewind what is playing; a file changed on disk has a new address, and a new player.
+function keptPlayer(entry) {
+  const audio = view.querySelector(".audio audio")
+  return audio?.getAttribute("src") == entry.audio ? audio.closest("figure") : null
+}
+
 function renderEntry(entry) {
   if (entry.dir) {
     return [renderTree(path, entry.entries)]
@@ -111,6 +119,9 @@ function renderEntry(entry) {
   }
   if (entry.pdf) {
     parts.push(renderPdf(entry))
+  }
+  if (entry.audio) {
+    parts.push(keptPlayer(entry) ?? renderAudio(entry))
   }
   if (entry.bytes) {
     parts.push(renderHex(entry))

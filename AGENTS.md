@@ -64,14 +64,15 @@ another — so splitting its output on newlines yields rows with unbalanced mark
 generated per line and holds no such markup, so it can carry per-line decoration for free. Tinting the
 code rows themselves would first require reopening every span at each line break.
 
-An image or a PDF is not read as text. A describe answers with an address, and `/__viewer/raw`
-streams the bytes — refusing any extension that is neither, so it cannot become a general file
-server on the viewer's origin. Its responses carry `nosniff` and a `sandbox` policy: an SVG opened
-at that address would otherwise run script with the reach of the whole server, and that policy was
-checked not to stop a browser drawing a PDF. They also answer byte ranges, without which a manual of
-a hundred megabytes must arrive whole before its first page. The address carries the file's
-modification time, which is what makes a changed image redraw rather than come back from the
-browser's memory. An image embedded in a document has no such address to be given, so the
+An image, a PDF or a sound is not read as text. A describe answers with an address, and
+`/__viewer/raw` streams the bytes — refusing any extension that is none of these, so it cannot
+become a general file server on the viewer's origin. Its responses carry `nosniff` and a `sandbox`
+policy: an SVG opened at that address would otherwise run script with the reach of the whole server,
+and that policy was checked not to stop a browser drawing a PDF. A sound alone goes without it: it
+carries no script, and Chrome will not play one opened on its own under it. They also answer byte
+ranges, without which a manual of a hundred megabytes must arrive whole before its first page. The
+address carries the file's modification time, which is what makes a changed image redraw rather
+than come back from the browser's memory. An image embedded in a document has no such address to be given, so the
 responses carry `Last-Modified` too: with a validator to revalidate against, `no-cache` is enough
 to keep a redrawn picture current. They name their file in `Content-Disposition`, so a picture
 dragged out of the page, or a PDF saved from its viewer, arrives under its own name rather than the
@@ -88,6 +89,16 @@ reports one drawn from a viewBox alone as 150 × 150. The ruler is withheld from
 bands are placed by line against the whole scroll and the picture above would shift all of them. A
 raster image a few pixels across is enlarged by a whole number towards 320px under
 `image-rendering: pixelated`, so its pixels stay square.
+
+A sound is the browser's own player, for the formats every current browser plays; one this
+browser cannot decode says so rather than show a player that never starts. `preload="metadata"`
+asks for the head of the file and holds the rest of the request back: half a megabyte of a 300 MB
+wav arrives before play, so unlike a large PDF it needs no tap, and seeking asks for a range near
+the place. The view is rebuilt on every change beside the file and every return to the tab, which
+would stop and rewind what is playing, so a player whose address is unchanged is kept; a file
+changed on disk has a new address, and a new player. A player drops its request when the reader
+moves on, so a stream is destroyed when its response closes — merely unpiped, it held its file open
+for as long as the server ran.
 
 A markdown file is a document first. `markdown.js` renders it with markdown-it in the browser, from
 the source already fetched, so switching back to source costs no request. `html: false` escapes
@@ -129,7 +140,7 @@ a narrow one — so the scroller is handed to it rather than found. Its listener
 line is half a pixel in a long file, so bands have a floor of three: in a dense file two marks merge,
 and the ruler reports a neighbourhood rather than a line.
 
-The client is nineteen modules and a stylesheet. `location.hash` is the path, which is the whole router.
+The client is twenty modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
 `lang/` holds the small helpers several modules share — `escapeMarkup`, `formatCount`, `formatSize`,

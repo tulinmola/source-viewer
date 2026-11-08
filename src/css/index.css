@@ -475,6 +475,23 @@ html:has(dialog[open]) {
   }
 }
 
+.audio {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  text-align: center;
+
+  & audio {
+    width: min(100%, 32rem);
+    vertical-align: middle;
+  }
+
+  & figcaption {
+    margin-top: 0.7rem;
+    color: var(--dim);
+    font-size: 0.75rem;
+  }
+}
+
 .trail {
   flex: 1;
   min-width: 0;

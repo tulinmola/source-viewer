@@ -21,15 +21,24 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
   PDF = "application/pdf",
   MARKDOWN = new Set(["markdown", "md"]),
   RAW_TYPES = new Map([
+    ["aac", "audio/aac"],
     ["avif", "image/avif"],
     ["bmp", "image/bmp"],
+    ["flac", "audio/flac"],
     ["gif", "image/gif"],
     ["ico", "image/x-icon"],
     ["jpeg", "image/jpeg"],
     ["jpg", "image/jpeg"],
+    ["m4a", "audio/mp4"],
+    ["mp3", "audio/mpeg"],
+    ["oga", "audio/ogg"],
+    ["ogg", "audio/ogg"],
+    ["opus", "audio/ogg"],
     ["png", "image/png"],
     ["pdf", PDF],
     ["svg", SVG],
+    ["wav", "audio/wav"],
+    ["weba", "audio/webm"],
     ["webp", "image/webp"]
   ]),
   repos = createRepoCache(ROOT)
@@ -261,6 +270,10 @@ function shownAs(path, info, type) {
     return {}
   }
 
+  if (type.startsWith("audio/")) {
+    return { audio: rawAddress(path, info) }
+  }
+
   return { image: rawAddress(path, info), ...(type == SVG && { vector: true }) }
 }
 
@@ -365,8 +378,11 @@ function sendBytes(req, res, target, info, type) {
   res.setHeader("Last-Modified", info.mtime.toUTCString())
   res.setHeader("X-Content-Type-Options", "nosniff")
   // An SVG opened at /raw on its own would run its scripts in the viewer's origin,
-  // and from there could read every file this server can.
-  res.setHeader("Content-Security-Policy", "sandbox")
+  // and from there could read every file this server can. A sound carries no script, and a
+  // browser will not play one opened on its own under this policy.
+  if (!type.startsWith("audio/")) {
+    res.setHeader("Content-Security-Policy", "sandbox")
+  }
 
   if (range) {
     res.statusCode = 206
@@ -377,6 +393,9 @@ function sendBytes(req, res, target, info, type) {
   }
 
   stream.on("error", () => res.destroy())
+  // A player holds its request open and drops it when the reader moves on, and a stream merely
+  // unpiped would keep its file open for as long as the server runs.
+  res.on("close", () => stream.destroy())
   stream.pipe(res)
 }
 
