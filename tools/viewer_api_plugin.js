@@ -30,7 +30,10 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
     ["jpeg", "image/jpeg"],
     ["jpg", "image/jpeg"],
     ["m4a", "audio/mp4"],
+    ["m4v", "video/mp4"],
+    ["mkv", "video/x-matroska"],
     ["mp3", "audio/mpeg"],
+    ["mp4", "video/mp4"],
     ["oga", "audio/ogg"],
     ["ogg", "audio/ogg"],
     ["opus", "audio/ogg"],
@@ -39,6 +42,7 @@ const DEFAULT_ROOT = resolve(fileURLToPath(import.meta.url), "../../.."),
     ["svg", SVG],
     ["wav", "audio/wav"],
     ["weba", "audio/webm"],
+    ["webm", "video/webm"],
     ["webp", "image/webp"]
   ]),
   repos = createRepoCache(ROOT)
@@ -60,6 +64,10 @@ function extensionOf(target) {
 function rawTypeOf(target) {
   const extension = extensionOf(target)
   return RAW_TYPES.get(extension)
+}
+
+function playable(type) {
+  return type.startsWith("audio/") || type.startsWith("video/")
 }
 
 // The modification time is in the address so that an image changed on disk gets a new one,
@@ -270,8 +278,8 @@ function shownAs(path, info, type) {
     return {}
   }
 
-  if (type.startsWith("audio/")) {
-    return { audio: rawAddress(path, info) }
+  if (playable(type)) {
+    return { media: rawAddress(path, info), ...(type.startsWith("video/") && { video: true }) }
   }
 
   return { image: rawAddress(path, info), ...(type == SVG && { vector: true }) }
@@ -378,9 +386,9 @@ function sendBytes(req, res, target, info, type) {
   res.setHeader("Last-Modified", info.mtime.toUTCString())
   res.setHeader("X-Content-Type-Options", "nosniff")
   // An SVG opened at /raw on its own would run its scripts in the viewer's origin,
-  // and from there could read every file this server can. A sound carries no script, and a
-  // browser will not play one opened on its own under this policy.
-  if (!type.startsWith("audio/")) {
+  // and from there could read every file this server can. A sound or a video carries no script,
+  // and a browser will not play one opened on its own under this policy.
+  if (!playable(type)) {
     res.setHeader("Content-Security-Policy", "sandbox")
   }
 
