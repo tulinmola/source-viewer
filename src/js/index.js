@@ -1,4 +1,4 @@
-import { escapeMarkup, hashFor, html, parentOf, within } from "./lang"
+import { downloadUrl, escapeMarkup, hashFor, html, parentOf, within } from "./lang"
 import acceptDrops from "./drop"
 import fetchEntry from "./api"
 import offerDrags from "./drag_out"
@@ -19,6 +19,7 @@ const REFRESH_DELAY = 60,
   rootName = rootPath.split("/").pop(),
   breadcrumb = document.getElementById("breadcrumb"),
   mode = document.getElementById("mode"),
+  download = document.getElementById("download"),
   repoLine = document.getElementById("repo"),
   view = document.getElementById("view")
 
@@ -100,6 +101,14 @@ function renderMode(entry) {
   mode.textContent = sourceMode ? "Preview" : "Source"
 }
 
+// A phone has no drag, so this is its only way to take a file. The root has none: its zip would
+// be everything the viewer can reach.
+function renderDownload(entry) {
+  download.hidden = !path
+  download.href = downloadUrl(path)
+  download.textContent = entry.dir ? "Download zip" : "Download"
+}
+
 // The view is rebuilt on every change beside the file and every return to the tab, which would
 // stop and rewind what is playing; a file changed on disk has a new address, and a new player.
 function keptPlayer(entry) {
@@ -153,6 +162,7 @@ function places() {
 function paint(entry, resting, keepScroll) {
   // The button takes width from the trail, so it appears before the trail scrolls to its tail.
   renderMode(entry)
+  renderDownload(entry)
   renderBreadcrumb()
   renderRepo(entry)
   view.replaceChildren(...renderEntry(entry))
@@ -179,6 +189,7 @@ function showEntry(keepScroll) {
     renderBreadcrumb()
     repoLine.hidden = true
     mode.hidden = true
+    download.hidden = true
     view.replaceChildren(renderNotice(String(error.message)))
     showRuler([], 0, null)
   })

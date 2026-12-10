@@ -114,6 +114,12 @@ itself, a folder as a zip without its `.git` or `node_modules`, made by the work
 which must be installed. Every other browser drops its path in the workspace instead, which is what
 a terminal there wants.
 
+A phone has no drag, so the header carries a Download link for whatever is open: the file itself,
+or a folder as the same zip. It is there in every browser and at every width, and left off the
+root, whose zip would be everything the viewer can reach. A file's download cut off midway can be
+resumed where it stopped, unless the file has changed meanwhile, in which case it starts over; a
+zip, made as it streams, always starts over.
+
 ## Development
 
 `npm run check` runs Prettier and ESLint. There is no build: the viewer only exists in dev, which is

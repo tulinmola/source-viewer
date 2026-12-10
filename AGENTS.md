@@ -71,12 +71,14 @@ policy: an SVG opened at that address would otherwise run script with the reach 
 and that policy was checked not to stop a browser drawing a PDF. A sound or a video goes without it:
 neither carries script, and Chrome will not play one opened on its own under it. They also answer
 byte ranges, without which a manual of a hundred megabytes must arrive whole before its first page.
-The address carries the file's modification time, which is what makes a changed image redraw rather
-than come back from the browser's memory. An image embedded in a document has no such address to be
-given, so the responses carry `Last-Modified` too: with a validator to revalidate against,
-`no-cache` is enough to keep a redrawn picture current. They name their file in
-`Content-Disposition`, so a picture dragged out of the page, or a PDF saved from its viewer, arrives
-under its own name rather than the address's.
+A range carrying `If-Range` is honoured only while it names the file's `Last-Modified`, and is
+otherwise answered with the whole file: a download resumed after its file changed would join the
+new file's tail to the old one's head. The address carries the file's modification time, which is
+what makes a changed image redraw rather than come back from the browser's memory. An image
+embedded in a document has no such address to be given, so the responses carry `Last-Modified`
+too: with a validator to revalidate against, `no-cache` is enough to keep a redrawn picture
+current. They name their file in `Content-Disposition`, so a picture dragged out of the page, or a
+PDF saved from its viewer, arrives under its own name rather than the address's.
 
 `/__viewer/download` is the general file server `/__viewer/raw` refuses to be, and is safe to have
 only because it answers as an attachment: nothing at that address is ever drawn on the viewer's
@@ -148,10 +150,10 @@ and the ruler reports a neighbourhood rather than a line.
 The client is twenty modules and a stylesheet. `location.hash` is the path, which is the whole router.
 Markup is built once from a template and filenames pass through `escapeMarkup` on the way in.
 
-`lang/` holds the small helpers several modules share — `escapeMarkup`, `formatCount`, `formatSize`,
-`hashFor`, `html`, `parentOf`, `rawUrl` and `within`. One export a file means one unit of behaviour;
-a six-line helper is not one, and a folder index is where such helpers belong rather than in a file
-each.
+`lang/` holds the small helpers several modules share — `downloadUrl`, `escapeMarkup`,
+`formatCount`, `formatSize`, `hashFor`, `html`, `parentOf`, `rawUrl` and `within`. One export a
+file means one unit of behaviour; a six-line helper is not one, and a folder index is where such
+helpers belong rather than in a file each.
 
 A dropped file is written by `PUT /__viewer?path=` to a name beside its place and then moved over
 it, so an upload cut off midway neither leaves half a file nor destroys the one it was replacing. A
@@ -178,6 +180,13 @@ because the body is streamed to disk.
 A dragged entry carries its download address as `DownloadURL`, which Chromium alone turns into the
 file where it is dropped, and its path in the workspace as text, which is what other browsers get
 and what a terminal wants. That is why the root's meta tag holds the whole path rather than its name.
+
+A phone has no drag, and the only ways off one besides the header's Download link are an image's
+long-press and the ⋮ menu of Chrome's player, which is withheld from a recording with no length and
+gone with a player that cannot decode its file. The link is there at every width, for the file
+being read or the folder as a zip, so a desktop browser that ignores `DownloadURL` has a way too. A
+click on it was checked to save the file despite the `sandbox` policy on the download's response.
+It is left off the root, whose zip would be everything the viewer can reach.
 
 ## Deliberately absent
 

@@ -503,7 +503,8 @@ html:has(dialog[open]) {
   min-width: 0;
 }
 
-#mode {
+#mode,
+#download {
   flex: none;
   margin: 0.7rem 0.8rem 0 0;
   padding: 0.3rem 0.7rem;
@@ -513,7 +514,12 @@ html:has(dialog[open]) {
   color: var(--link);
   font: inherit;
   font-size: 0.72rem;
+  text-decoration: none;
   cursor: pointer;
+}
+
+#mode:not([hidden]) + #download {
+  margin-left: -0.4rem;
 }
 
 .prose {

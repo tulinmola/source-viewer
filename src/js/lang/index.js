@@ -2,6 +2,11 @@ const html = String.raw,
   ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" },
   UNITS = ["B", "KB", "MB", "GB"]
 
+function downloadUrl(path) {
+  const query = new URLSearchParams({ path })
+  return `/__viewer/download?${query}`
+}
+
 function escapeMarkup(text) {
   return text.replace(/[&<>"]/gu, character => ENTITIES[character])
 }
@@ -42,4 +47,14 @@ function within(path, folder) {
   return !folder || path == folder || path.startsWith(`${folder}/`)
 }
 
-export { escapeMarkup, formatCount, formatSize, hashFor, html, parentOf, rawUrl, within }
+export {
+  downloadUrl,
+  escapeMarkup,
+  formatCount,
+  formatSize,
+  hashFor,
+  html,
+  parentOf,
+  rawUrl,
+  within
+}

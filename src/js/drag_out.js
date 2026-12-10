@@ -1,7 +1,4 @@
-function downloadUrl(path) {
-  const query = new URLSearchParams({ path })
-  return `${location.origin}/__viewer/download?${query}`
-}
+import { downloadUrl } from "./lang"
 
 // Chrome turns a drag carrying DownloadURL into the file itself where it is dropped; elsewhere
 // the drag carries the path, which is what a terminal in the workspace wants anyway.
@@ -20,7 +17,8 @@ function offerDrags(rootPath) {
       type = zipped ? "application/zip" : "application/octet-stream",
       // Chrome splits the value at its first two colons, so one in the name would cut it short.
       saved = (zipped ? `${name}.zip` : name).replaceAll(":", "_"),
-      address = downloadUrl(path)
+      // Unlike a link, DownloadURL is not resolved against the page.
+      address = location.origin + downloadUrl(path)
 
     event.dataTransfer.setData("DownloadURL", `${type}:${saved}:${address}`)
     event.dataTransfer.setData("text/plain", `${rootPath}/${path}`)

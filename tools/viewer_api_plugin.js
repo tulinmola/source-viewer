@@ -365,7 +365,11 @@ function disposition(kind, name) {
 }
 
 function sendBytes(req, res, target, info, type) {
-  const range = rangeOf(req.headers.range, info.size)
+  // A download resumed after its file changed would join the new file's tail to the old one's
+  // head, so a range carrying If-Range is honoured only while the file is the one it began with.
+  const modified = info.mtime.toUTCString(),
+    unchanged = (req.headers["if-range"] ?? modified) == modified,
+    range = unchanged ? rangeOf(req.headers.range, info.size) : null
 
   // A range that starts past the end asks for nothing, and answering it with the whole file
   // would send a hundred megabytes to a reader who asked for none of it.
@@ -383,7 +387,7 @@ function sendBytes(req, res, target, info, type) {
   res.setHeader("Cache-Control", "no-cache")
   // Without a validator there is nothing for the browser to revalidate against, and an image
   // embedded in a document has no modification time in its address to fall back on.
-  res.setHeader("Last-Modified", info.mtime.toUTCString())
+  res.setHeader("Last-Modified", modified)
   res.setHeader("X-Content-Type-Options", "nosniff")
   // An SVG opened at /raw on its own would run its scripts in the viewer's origin,
   // and from there could read every file this server can. A sound or a video carries no script,
